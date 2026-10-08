@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nuestros restós</title>
+<meta name="theme-color" content="#FBF3E7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Restós">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Maven+Pro:wght@400;500;600;700;800&display=swap');
+:root{--paper:#FBF3E7;--paper2:#F4E7D2;--card:#FFFDF8;--ink:#241A12;--soft:#7A6650;--line:#E7D6BB;--tomato:#E23B22;--tomato-d:#C1301A;--gold:#F2A83B;--herb:#4F8A3D;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--paper);}
+body{font-family:'Maven Pro',system-ui,sans-serif;color:var(--ink);}
+#app{max-width:560px;margin:0 auto;min-height:100vh;position:relative;}
+input,textarea,button,select{font-family:inherit;}
+.hdr{position:sticky;top:0;z-index:400;display:flex;align-items:center;gap:8px;padding:14px;padding-top:calc(14px + env(safe-area-inset-top));background:var(--paper);border-bottom:2px solid var(--ink);}
+.hdr .ttl{flex:1;text-align:center;font-weight:700;font-size:17px;}
+.ico{width:38px;height:38px;border:2px solid var(--ink);border-radius:12px;background:var(--card);font-size:21px;line-height:1;cursor:pointer;color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;}
+.ico.gh{border:none;background:none;pointer-events:none;}
+.main{padding:14px 14px 120px;}
+.empty{text-align:center;color:var(--soft);padding:48px 20px;font-size:15px;line-height:1.5;}
+.empty .em{font-size:44px;margin-bottom:10px;}
+.tools{display:flex;flex-direction:column;gap:10px;margin-bottom:14px;}
+.search{width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-size:15px;outline:none;}
+.search:focus{border-color:var(--ink);}
+.seg{display:flex;background:var(--paper2);border:2px solid var(--ink);border-radius:12px;overflow:hidden;}
+.seg button{flex:1;padding:9px;border:none;background:none;font-weight:600;font-size:14px;cursor:pointer;color:var(--soft);}
+.seg button.on{background:var(--ink);color:var(--paper);}
+.seg.who{margin:4px 0 12px;}
+.tabs{display:flex;gap:8px;}
+.tab{flex:1;padding:11px 8px;border:2px solid var(--ink);border-radius:14px;background:var(--card);font-weight:700;font-size:14.5px;cursor:pointer;color:var(--ink);}
+.tab.on{background:var(--gold);box-shadow:2px 2px 0 var(--ink);}
+.tab .n{display:inline-block;min-width:22px;padding:1px 6px;margin-left:4px;border-radius:10px;background:var(--ink);color:var(--paper);font-size:12px;}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.fchip{padding:7px 12px;border:2px solid var(--line);border-radius:18px;background:var(--card);font-size:13px;font-weight:600;cursor:pointer;color:var(--soft);}
+.fchip.on{border-color:var(--ink);background:var(--gold);color:var(--ink);}
+.zsel{max-width:100%;padding:8px 10px;border:2px solid var(--line);border-radius:18px;background:var(--card);font-size:13px;font-weight:600;color:var(--ink);outline:none;}
+.zsel.on{border-color:var(--ink);background:var(--gold);}
+.cards{display:flex;flex-direction:column;gap:10px;}
+.card{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:12px;background:var(--card);border:2px solid var(--ink);border-radius:16px;box-shadow:3px 3px 0 var(--ink);cursor:pointer;position:relative;}
+.card:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink);}
+.card.pend{border-style:dashed;box-shadow:none;}
+.rank{position:absolute;top:-9px;left:-9px;width:24px;height:24px;border-radius:50%;background:var(--gold);border:2px solid var(--ink);font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;}
+.cbody{flex:1;min-width:0;}
+.cname2{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cmeta{font-size:12.5px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.chev{font-size:24px;color:var(--soft);}
+.badge{flex:none;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;font-weight:900;border:2.5px solid var(--ink);box-shadow:2px 2px 0 rgba(36,26,18,.35);}
+.dhero{display:flex;gap:16px;align-items:center;margin-bottom:20px;}
+.dname{font-family:'Fraunces',serif;font-size:26px;margin:0 0 6px;line-height:1.05;}
+.dmeals{display:flex;gap:6px;flex-wrap:wrap;}
+.maplink{display:inline-block;margin-top:8px;color:var(--tomato-d);font-weight:600;font-size:14px;text-decoration:none;}
+.dvisit{font-size:12.5px;color:var(--soft);margin-top:6px;}
+.bd{background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:14px;box-shadow:3px 3px 0 var(--ink);}
+.bdrow{display:flex;align-items:center;gap:10px;padding:6px 0;}
+.bdlab{width:120px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;}
+.bar{flex:1;height:9px;background:var(--paper2);border-radius:6px;overflow:hidden;}
+.barf{height:100%;border-radius:6px;transition:width .3s;}
+.bdval{width:34px;text-align:right;font-weight:700;font-size:13px;}
+.bdna{width:34px;text-align:right;font-weight:700;font-size:11px;color:var(--soft);}
+.notes{margin-top:16px;background:var(--paper2);border-radius:14px;padding:4px 16px;}
+.notes p{font-size:14px;line-height:1.5;margin:12px 0;}
+.gallery{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px;}
+.gallery a{display:block;}
+.gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;border:2px solid var(--ink);display:block;background:var(--paper2);}
+.dacts{display:flex;gap:10px;margin-top:24px;}
+.bigcta{width:100%;margin-top:4px;}
+.form{display:flex;flex-direction:column;gap:16px;}
+.field{display:flex;flex-direction:column;gap:7px;}
+.field>span{font-weight:700;font-size:14px;}
+.field em{color:var(--soft);font-style:normal;font-weight:400;}
+.field input,.field textarea,.field select{padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-size:15px;outline:none;width:100%;resize:vertical;color:var(--ink);}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--ink);}
+.chips{display:flex;gap:8px;flex-wrap:wrap;}
+.chip{padding:9px 14px;border:2px solid var(--ink);border-radius:20px;background:var(--card);font-size:14px;font-weight:600;cursor:pointer;color:var(--ink);}
+.chip.on{background:var(--gold);}
+.chip.sm{padding:4px 10px;font-size:12.5px;font-weight:600;}
+.rblock{background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:14px;box-shadow:3px 3px 0 var(--ink);}
+.rhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+.rhead>span{font-family:'Fraunces',serif;font-weight:700;font-size:19px;}
+.crit{display:flex;flex-direction:column;gap:8px;padding:11px 0;border-top:1px solid var(--line);}
+.ctop{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
+.cnm{font-weight:700;font-size:14.5px;display:flex;align-items:center;gap:6px;}
+.cavg{font-weight:600;font-size:11.5px;color:#fff;background:var(--herb);padding:1px 7px;border-radius:10px;}
+.chint{font-size:12px;color:var(--soft);}
+.cctrl{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.stars{display:flex;gap:4px;}
+.stars.off{opacity:.3;}
+.star{width:32px;height:34px;border:none;background:none;cursor:pointer;font-size:20px;color:var(--line);padding:0;}
+.star.on{color:var(--tomato);}
+.na{padding:6px 12px;border:2px solid var(--line);border-radius:16px;background:var(--card);font-size:12.5px;font-weight:700;color:var(--soft);cursor:pointer;}
+.na.on{border-color:var(--ink);background:var(--ink);color:var(--paper);}
+.photos{display:flex;gap:8px;flex-wrap:wrap;}
+.photo{position:relative;width:80px;height:80px;}
+.photo img{width:100%;height:100%;object-fit:cover;border-radius:12px;border:2px solid var(--ink);background:var(--paper2);}
+.photo button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);background:var(--tomato);color:#fff;font-weight:800;cursor:pointer;line-height:1;}
+.photoadd{width:80px;height:80px;border:2px dashed var(--ink);border-radius:12px;background:var(--paper2);font-size:26px;color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.facts{display:flex;gap:10px;}
+.btn{flex:1;padding:14px;border:2px solid var(--ink);border-radius:14px;background:var(--tomato);color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 var(--ink);}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink);}
+.btn:disabled{opacity:.45;box-shadow:none;}
+.btn.gh{background:var(--card);color:var(--ink);}
+.btn.green{background:var(--herb);}
+.btn.sm{flex:none;padding:9px 14px;font-size:13px;margin-top:10px;box-shadow:none;}
+.two{display:flex;gap:10px;}
+.two input{flex:1;min-width:0;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-size:15px;outline:none;}
+.hint{font-size:12.5px;color:var(--soft);line-height:1.5;}
+.crlist,.klist{display:flex;flex-direction:column;gap:10px;margin-bottom:6px;}
+.crow{display:flex;flex-direction:column;gap:11px;padding:11px;border:2px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;}
+.rtop{display:grid;grid-template-columns:52px 1fr 40px;gap:8px;align-items:center;}
+.krow{padding:9px;border:2px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;}
+.crow .rbot{display:flex;gap:12px;align-items:center;}
+.cemoji{width:100%;text-align:center;padding:11px 0;border:2px solid var(--line);border-radius:10px;background:var(--paper);font-size:18px;}
+.cname{width:100%;min-width:0;padding:11px 12px;border:2px solid var(--line);border-radius:10px;background:var(--paper);font-size:15px;font-weight:600;outline:none;}
+.cname:focus{border-color:var(--ink);}
+.crow .rbot input[type=range]{flex:1;min-width:0;height:28px;accent-color:var(--tomato);}
+.wpct{width:50px;flex:none;text-align:right;font-weight:700;font-size:15px;}
+.cdel{width:100%;height:40px;padding:0;border:2px solid var(--line);border-radius:50%;background:var(--paper);color:var(--tomato);font-weight:800;font-size:18px;cursor:pointer;}
+.cdel:disabled{opacity:.3;}
+.sect{font-family:'Fraunces',serif;font-weight:700;font-size:19px;margin:6px 0 0;}
+.sync{border-top:1px solid var(--line);padding-top:14px;margin-top:8px;}
+.mapwrap{height:calc(100vh - 250px);min-height:340px;}
+#map{height:100%;width:100%;border:2px solid var(--ink);border-radius:16px;overflow:hidden;background:var(--paper2);}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--soft);}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);vertical-align:-2px;margin-right:5px;}
+.leaflet-container{font-family:'Maven Pro',sans-serif;}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));z-index:300;padding:15px 28px;border:2.5px solid var(--ink);border-radius:30px;background:var(--tomato);color:#fff;font-weight:800;font-size:16px;cursor:pointer;box-shadow:4px 4px 0 var(--ink);max-width:520px;width:calc(100% - 28px);}
+.fab.pend{background:var(--gold);color:var(--ink);}
+.fab:active{transform:translateX(-50%) translateY(2px);box-shadow:2px 2px 0 var(--ink);}
+.toast{position:fixed;bottom:calc(88px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,12px);background:var(--ink);color:var(--paper);padding:9px 18px;border-radius:20px;font-size:13.5px;font-weight:700;z-index:500;opacity:0;transition:opacity .22s ease,transform .22s ease;pointer-events:none;}
+.toast.show{opacity:1;transform:translate(-50%,0);}
+.ibanner{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;margin-bottom:12px;border:2px solid var(--ink);border-radius:14px;background:#FFF3D6;font-size:14px;}
+.ibanner .ib{flex:1;min-width:0;}
+.ibanner .hint{margin-top:2px;}
+.ibanner .ix{width:30px;height:30px;flex:none;border:none;background:none;font-size:20px;color:var(--soft);cursor:pointer;}
+.linkbox{width:100%;padding:11px 12px;border:2px solid var(--line);border-radius:10px;background:var(--paper);font-size:12.5px;color:var(--soft);}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;}
+.btnrow .btn{flex:1;min-width:140px;}
+@keyframes rsPop{0%{transform:scale(.7)}55%{transform:scale(1.22)}100%{transform:scale(1)}}
+@keyframes rsStamp{0%{transform:scale(1.9) rotate(-14deg);opacity:0}55%{transform:scale(.9) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+.pop{animation:rsPop .28s ease-out;}
+.stamp{animation:rsStamp .55s cubic-bezier(.2,.8,.2,1);}
+.ebtns{display:flex;flex-direction:column;gap:9px;max-width:300px;margin:18px auto 0;}
+.ebtns .btn{flex:none;width:100%;}
+.empty .lead{font-weight:700;color:var(--ink);font-size:16px;margin-bottom:4px;}
+@media (prefers-reduced-motion: reduce){ .pop,.stamp{animation:none;} .toast{transition:none;} }
+.who2{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.wbadge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border:2px solid var(--ink);border-radius:16px;background:var(--card);font-size:12.5px;font-weight:700;}
+.wbadge i{font-style:normal;display:inline-block;min-width:30px;padding:1px 5px;border-radius:10px;color:#fff;text-align:center;font-family:'Fraunces',serif;font-weight:900;}
+.missing{display:inline-block;padding:3px 9px;border-radius:12px;background:#FCE3D9;color:var(--tomato-d);font-size:12px;font-weight:700;}
+.bdwho{font-size:11.5px;color:var(--soft);padding-left:130px;margin:-4px 0 4px;}
+.bdwho b{color:var(--ink);font-weight:700;}
+.tsec{font-family:'Fraunces',serif;font-weight:700;font-size:19px;margin:22px 0 10px;}
+.tsec:first-of-type{margin-top:6px;}
+.podium{display:flex;flex-direction:column;gap:8px;}
+.tcard{background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:10px 12px;box-shadow:3px 3px 0 var(--ink);margin-bottom:10px;}
+.thead{font-weight:800;font-size:14.5px;margin-bottom:4px;display:flex;align-items:center;gap:6px;}
+.trow{display:flex;align-items:center;gap:10px;width:100%;padding:7px 2px;border:none;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer;color:var(--ink);font-size:14.5px;}
+.trow:first-of-type{border-top:none;}
+.trow .med{width:22px;flex:none;font-size:16px;text-align:center;}
+.trow .tn{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.trow .tsub{font-size:12px;color:var(--soft);font-weight:500;}
+.trow .tv{flex:none;min-width:38px;padding:2px 7px;border-radius:10px;color:#fff;text-align:center;font-family:'Fraunces',serif;font-weight:900;font-size:13.5px;}
+.pcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;background:var(--card);border:2px solid var(--ink);border-radius:16px;cursor:pointer;color:var(--ink);}
+.pcard .med{font-size:24px;}
+.pcard .tn{flex:1;min-width:0;font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script>
+var BUILD = 10;
+var DEFAULT_CRITERIA = [
+  {key:'comida',    label:'Comida',    hint:'Calidad de los platos',    emoji:'🍽️', weight:28},
+  {key:'postres',   label:'Postres',   hint:'Para cerrar la noche',     emoji:'🍰', weight:10},
+  {key:'atencion',  label:'Atención',  hint:'Mozos y velocidad',        emoji:'🛎️', weight:14},
+  {key:'precio',    label:'Precio',    hint:'Vale lo que sale',         emoji:'💵', weight:14},
+  {key:'lugar',     label:'Lugar',     hint:'Lindo / aesthetic',        emoji:'✨', weight:11},
+  {key:'comodidad', label:'Comodidad', hint:'Ruido, mesas, espacio',    emoji:'🪑', weight:11},
+  {key:'espera',    label:'Espera',    hint:'5 = te sentaron al toque', emoji:'⏳', weight:7},
+  {key:'papitas',   label:'Papitas',   hint:'Lo mas importante',        emoji:'🍟', weight:5}
+];
+var DEFAULT_CUISINES = [
+  {key:'parrilla',   label:'Parrilla',             emoji:'🥩'},
+  {key:'bodegon',    label:'Bodegón',              emoji:'🍷'},
+  {key:'italiana',   label:'Italiana / Pastas',    emoji:'🍝'},
+  {key:'pizzeria',   label:'Pizzería',             emoji:'🍕'},
+  {key:'hamburguesa',label:'Hamburguesas',         emoji:'🍔'},
+  {key:'sushi',      label:'Sushi / Japonesa',     emoji:'🍣'},
+  {key:'asiatica',   label:'Asiática',             emoji:'🥢'},
+  {key:'peruana',    label:'Peruana',              emoji:'🐟'},
+  {key:'mexicana',   label:'Mexicana',             emoji:'🌮'},
+  {key:'arabe',      label:'Árabe / Medio Oriente',emoji:'🧆'},
+  {key:'espanola',   label:'Española',             emoji:'🥘'},
+  {key:'veggie',     label:'Veggie / Saludable',   emoji:'🥗'},
+  {key:'cafe',       label:'Café / Brunch',        emoji:'☕'},
+  {key:'bar',        label:'Bar / Cervecería',     emoji:'🍺'},
+  {key:'heladeria',  label:'Heladería / Dulces',   emoji:'🍦'},
+  {key:'otro',       label:'Otro',                 emoji:'🍽️'}
+];
+var MEALS = [
+  {key:'almuerzo', label:'Almuerzo', emoji:'☀️'},
+  {key:'cena',     label:'Cena',     emoji:'🌙'},
+  {key:'cafe',     label:'Café',     emoji:'☕'}
+];
+
+/* ---------- conexión con la planilla (API de Apps Script) ---------- */
+var LS_BACKEND='restos_backend', LS_NOINSTALL='restos_noinstall';
+var BACKEND=null, deferredPrompt=null;
+function lsGet(k){ try{ return window.localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ window.localStorage.setItem(k,v); }catch(e){} }
+function lsDel(k){ try{ window.localStorage.removeItem(k); }catch(e){} }
+var BK_RE=/https:\/\/script\.google\.com\/(?:a\/macros\/[^\/\s]+|macros)\/s\/[A-Za-z0-9_-]+\/exec/;
+function parseBackend(text){
+  if(!text) return null;
+  var t=String(text).trim();
+  var m=t.match(/[#?&]b=([^&#\s]+)/); if(m){ try{ t=decodeURIComponent(m[1]); }catch(e){} }
+  var u=t.match(BK_RE); if(u) return u[0];
+  var id=t.match(/\bAKfy[A-Za-z0-9_-]{20,}\b/); if(id) return 'https://script.google.com/macros/s/'+id[0]+'/exec';
+  return null;
+}
+function inviteLink(){ var base=location.origin+location.pathname.replace(/[^\/]*$/,''); return base+'#b='+encodeURIComponent(BACKEND||''); }
+function call(action,payload){
+  if(!BACKEND) return Promise.reject(new Error('sin conexion'));
+  return fetch(BACKEND,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:action},payload||{}))})
+    .then(function(r){ return r.json(); })
+    .then(function(j){ if(!j||!j.ok) throw new Error((j&&j.error)||'error'); return j.data; });
+}
+var api = {
+  getState:function(){ return call('state').then(function(d){ return JSON.stringify(d); }); },
+  savePlace:function(json){ return call('savePlace',{place:JSON.parse(json)}).then(function(d){ return JSON.stringify(d); }); },
+  deletePlace:function(id){ return call('deletePlace',{id:id}); },
+  saveSettings:function(json){ return call('saveSettings',{settings:JSON.parse(json)}); },
+  uploadPhoto:function(dataUrl){ return call('uploadPhoto',{dataUrl:dataUrl}); },
+  geocodeMissing:function(){ return call('geocodeMissing').then(function(d){ return JSON.stringify(d); }); },
+  ping:function(){ return call('ping'); }
+};
+function isStandalone(){ try{ return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone===true; }catch(e){ return false; } }
+function isIOS(){ var ua=(navigator.userAgent||''); return /iphone|ipad|ipod/i.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }
+
+var S = {loading:true, error:false, places:[], settings:null, view:'list', tab:'probados', draft:null, selectedId:null, sort:'rank', query:'', fMeal:'', fZona:'', fCuisine:'', rater:'A', returnView:'list', justSaved:false, lastTap:null, bkInput:'', bkError:'', connecting:false, confirmDisc:false, confirmDel:false, saving:false, photoBusy:false, geocoded:false};
+
+/* ---------- helpers ---------- */
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function esc(s){ return (s==null?'':String(s)).replace(/[&<>"']/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];}); }
+function pad(n){ return (n<10?'0':'')+n; }
+function isoFromTs(ts){ var d=new Date(ts||Date.now()); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function todayISO(){ return isoFromTs(Date.now()); }
+function fmtDate(iso){ if(!iso) return ''; var p=String(iso).split('-'); return p.length===3 ? p[2]+'/'+p[1]+'/'+p[0] : iso; }
+function cloneArr(a){ return a.map(function(x){ return Object.assign({},x); }); }
+
+function normSettings(data){
+  var s = Object.assign({}, {raterA:'Nick',raterB:'Ella'}, data||{});
+  if(!s.criteria || !s.criteria.length){
+    s.criteria = cloneArr(DEFAULT_CRITERIA);
+    if(data && data.weights){ s.criteria.forEach(function(c){ if(data.weights[c.key]!=null) c.weight=data.weights[c.key]; }); }
+  }
+  if(!s.cuisines || !s.cuisines.length) s.cuisines = cloneArr(DEFAULT_CUISINES);
+  if(s.weights) delete s.weights;
+  return s;
+}
+function CR(){ if(!S.settings) S.settings=normSettings(null); return S.settings.criteria; }
+function CU(){ if(!S.settings) S.settings=normSettings(null); return S.settings.cuisines; }
+function cuisineOf(p){ if(!p||!p.cuisine) return null; var l=CU(); for(var i=0;i<l.length;i++){ if(l[i].key===p.cuisine) return l[i]; } return null; }
+
+/* Modelo: cada lugar tiene status (visitado/pendiente) y una lista de visitas.
+   Los datos viejos (ratings/na sueltos) se convierten solos en la visita 1. */
+function newVisit(){ return {id:uid(), date:todayISO(), ratings:{A:{},B:{}}, na:{}}; }
+function normPlace(p){
+  p = p || {};
+  if(p.status!=='pendiente') p.status='visitado';
+  if(!Array.isArray(p.visits)){
+    if(p.status==='visitado'){
+      p.visits=[{id:'v1', date:isoFromTs(p.createdAt||p.updatedAt), ratings:{A:(p.ratings&&p.ratings.A)||{}, B:(p.ratings&&p.ratings.B)||{}}, na:p.na||{}}];
+    } else { p.visits=[]; }
+  }
+  p.visits.forEach(function(v){ v.ratings=v.ratings||{}; v.ratings.A=v.ratings.A||{}; v.ratings.B=v.ratings.B||{}; v.na=v.na||{}; if(!v.date) v.date=isoFromTs(p.createdAt); });
+  p.meals=p.meals||[]; p.photos=p.photos||[];
+  return p;
+}
+function lastVisit(p){ return (p&&p.visits&&p.visits.length) ? p.visits[p.visits.length-1] : null; }
+function vCritAvg(v,key){
+  if(!v || (v.na&&v.na[key])) return null;
+  var r=v.ratings||{}, arr=[];
+  if(r.A&&r.A[key]) arr.push(r.A[key]);
+  if(r.B&&r.B[key]) arr.push(r.B[key]);
+  if(!arr.length) return null;
+  return arr.reduce(function(a,b){return a+b;},0)/arr.length;
+}
+function vScore(v){
+  var acc=0, ws=0, any=false;
+  CR().forEach(function(c){ var a=vCritAvg(v,c.key); if(a!=null){ acc+=a*(c.weight||0); ws+=(c.weight||0); any=true; } });
+  if(!any||ws===0) return null;
+  return acc/ws;
+}
+function score(p){
+  if(!p || p.status==='pendiente') return null;
+  var arr=[]; (p.visits||[]).forEach(function(v){ var x=vScore(v); if(x!=null) arr.push(x); });
+  if(!arr.length) return null;
+  return arr.reduce(function(a,b){return a+b;},0)/arr.length;
+}
+function critAvg(p,key){
+  var arr=[]; (p.visits||[]).forEach(function(v){ var x=vCritAvg(v,key); if(x!=null) arr.push(x); });
+  if(!arr.length) return null;
+  return arr.reduce(function(a,b){return a+b;},0)/arr.length;
+}
+function critNA(p,key){ var v=p.visits||[]; return v.length>0 && v.every(function(x){ return x.na && x.na[key]; }); }
+
+/* ---------- notas por persona ---------- */
+function vScoreWho(v,who){
+  var acc=0, ws=0, any=false, r=(v&&v.ratings&&v.ratings[who])||{};
+  CR().forEach(function(c){ if(v.na&&v.na[c.key]) return; var x=r[c.key]; if(x){ acc+=x*(c.weight||0); ws+=(c.weight||0); any=true; } });
+  if(!any||ws===0) return null; return acc/ws;
+}
+function scoreWho(p,who){
+  if(!p||p.status==='pendiente') return null;
+  var arr=[]; (p.visits||[]).forEach(function(v){ var x=vScoreWho(v,who); if(x!=null) arr.push(x); });
+  if(!arr.length) return null; return arr.reduce(function(a,b){return a+b;},0)/arr.length;
+}
+function critWho(p,key,who){
+  var arr=[]; (p.visits||[]).forEach(function(v){ if(v.na&&v.na[key]) return; var x=v.ratings&&v.ratings[who]&&v.ratings[who][key]; if(x) arr.push(x); });
+  if(!arr.length) return null; return arr.reduce(function(a,b){return a+b;},0)/arr.length;
+}
+function missingRaters(p){
+  if(!p||p.status==='pendiente') return [];
+  var out=[];
+  [['A',S.settings.raterA],['B',S.settings.raterB]].forEach(function(w){
+    var has=(p.visits||[]).some(function(v){ var r=(v.ratings&&v.ratings[w[0]])||{}; return Object.keys(r).some(function(k){ return r[k]>0; }); });
+    if(!has) out.push(w[1]);
+  });
+  return out;
+}
+function fmt1(x){ return x==null?'—':x.toFixed(1); }
+function scoreColor(s){ if(s==null) return '#B9A992'; if(s<2) return '#D14024'; if(s<3) return '#E9873A'; if(s<3.5) return '#E0B23C'; if(s<4.3) return '#7DA64B'; return '#3E7D32'; }
+function mapsUrl(p){ return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([p.name,p.address,p.zona].filter(Boolean).join(' ')); }
+function photoUrl(id,w){ return 'https://drive.google.com/thumbnail?id='+id+'&sz=w'+(w||600); }
+function badge(s,size,cls){ var c=scoreColor(s), t=(s==null?'—':s.toFixed(1)); return '<div class="badge'+(cls?' '+cls:'')+'" style="width:'+size+'px;height:'+size+'px;background:'+c+';font-size:'+(size*0.42)+'px">'+t+'</div>'; }
+function pendBadge(size,cls){ return '<div class="badge'+(cls?' '+cls:'')+'" style="width:'+size+'px;height:'+size+'px;background:var(--gold);font-size:'+(size*0.42)+'px">🔖</div>'; }
+function stars(key,val,na){ var h='<div class="stars'+(na?' off':'')+'">'; for(var n=1;n<=5;n++){ h+='<button class="star'+(!na&&val>=n?' on':'')+(S.lastTap===key+':'+n?' pop':'')+'" data-act="rate" data-key="'+key+'" data-val="'+n+'">'+(!na&&val>=n?'●':'○')+'</button>'; } return h+'</div>'; }
+function toast(msg){ var t=document.getElementById('toast'); t.textContent=(msg==='Guardado'?'✓ ':'')+msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove('show');},1500); }
+function zonas(){ var set={}; S.places.forEach(function(p){ if(p.zona) set[p.zona]=1; }); return Object.keys(set).sort(); }
+function counts(){ var v=0,pe=0; S.places.forEach(function(p){ if(p.status==='pendiente') pe++; else v++; }); return {v:v,p:pe}; }
+function cuisineOptions(sel, emptyLabel){
+  return '<option value=""'+(!sel?' selected':'')+'>'+emptyLabel+'</option>'+CU().map(function(k){ return '<option value="'+esc(k.key)+'"'+(sel===k.key?' selected':'')+'>'+esc((k.emoji?k.emoji+' ':'')+k.label)+'</option>'; }).join('');
+}
+
+/* ---------- render ---------- */
+function render(){
+  var app=document.getElementById('app');
+  var home = (S.view==='list'||S.view==='map'||S.view==='top');
+  if(S.view==='setup'){ app.innerHTML='<div class="hdr"><div class="ico gh">🍽️</div><div class="ttl">Nuestros restós</div><div class="ico gh"></div></div><div class="main">'+setupBody()+'</div>'; return; }
+  var head='<div class="hdr">'+(home ? '<div class="ico gh">🍽️</div>' : '<button class="ico" data-act="back">‹</button>')+
+    '<div class="ttl">'+titleFor()+'</div>'+(home ? '<button class="ico" data-act="settings">⚙︎</button>' : '<div class="ico gh"></div>')+'</div>';
+  var fab='';
+  if(S.view==='list' && !S.loading && !S.error){ fab = S.tab==='pendientes' ? '<button class="fab pend" data-act="new">＋ Sumar pendiente</button>' : '<button class="fab" data-act="new">＋ Sumar lugar</button>'; }
+  app.innerHTML=head+'<div class="main">'+viewBody()+'</div>'+fab;
+  S.justSaved=false; S.lastTap=null;
+  if(S.view==='map') setTimeout(initMap,0);
+}
+function titleFor(){
+  if(S.view==='list') return 'Nuestros restós';
+  if(S.view==='map') return 'Mapa';
+  if(S.view==='top') return 'Lo mejor';
+  if(S.view==='edit'){ var ex=existing(S.draft&&S.draft.id); if(S.draft&&S.draft.status==='pendiente') return ex?'Editar pendiente':'Nuevo pendiente'; return ex?'Editar lugar':'Nuevo lugar'; }
+  if(S.view==='detail') return 'Ficha';
+  if(S.view==='settings') return 'Ajustes';
+  if(S.view==='setup') return 'Conectar';
+  return '';
+}
+function existing(id){ return S.places.some(function(p){return p.id===id;}); }
+function viewSeg(){ return '<div class="seg"><button class="'+(S.view==='list'?'on':'')+'" data-act="go-list">Lista</button><button class="'+(S.view==='map'?'on':'')+'" data-act="go-map">Mapa</button><button class="'+(S.view==='top'?'on':'')+'" data-act="go-top">🏆 Top</button></div>'; }
+
+function viewBody(){
+  if(S.loading) return '<div class="empty">Cargando…</div>';
+  if(S.view==='setup') return setupBody();
+  if(S.error) return '<div class="empty"><div class="em">😕</div><div class="lead">No se pudo conectar con la planilla</div><div>Revisá tu conexión a internet y probá de nuevo.</div><div class="ebtns"><button class="btn" data-act="retry">Reintentar</button><button class="btn gh" data-act="go-setup">Revisar la conexión</button></div></div>';
+  if(S.view==='list') return listBody();
+  if(S.view==='map') return mapBody();
+  if(S.view==='top') return topBody();
+  if(S.view==='edit') return editBody();
+  if(S.view==='detail') return detailBody();
+  if(S.view==='settings') return settingsBody();
+  return '';
+}
+
+function filtered(){ return filteredFor(S.tab); }
+function hasFilters(){ return !!(S.query.trim()||S.fMeal||S.fZona||S.fCuisine); }
+function filterDesc(){
+  var k=null, parts=[]; if(S.fCuisine){ CU().forEach(function(x){ if(x.key===S.fCuisine) k=x; }); }
+  if(S.fZona) parts.push('en '+esc(S.fZona));
+  if(k) parts.push('de '+esc(k.label));
+  if(S.query.trim()) parts.push('con “'+esc(S.query.trim())+'”');
+  return parts.join(' ');
+}
+function filteredFor(tab){
+  var pend = tab==='pendientes';
+  var list=S.places.filter(function(p){ return pend ? p.status==='pendiente' : p.status!=='pendiente'; })
+    .map(function(p){ var o=Object.assign({},p); o._s=score(p); return o; });
+  var q=S.query.trim().toLowerCase();
+  if(q) list=list.filter(function(p){ var k=cuisineOf(p); return (p.name||'').toLowerCase().indexOf(q)>=0 || (p.address||'').toLowerCase().indexOf(q)>=0 || (p.zona||'').toLowerCase().indexOf(q)>=0 || (k&&k.label.toLowerCase().indexOf(q)>=0); });
+  if(!pend && S.fMeal) list=list.filter(function(p){ return (p.meals||[]).indexOf(S.fMeal)>=0; });
+  if(S.fZona) list=list.filter(function(p){ return p.zona===S.fZona; });
+  if(S.fCuisine) list=list.filter(function(p){ return p.cuisine===S.fCuisine; });
+  if(!pend && S.sort==='rank'){ list.sort(function(a,b){ if(a._s==null&&b._s==null) return (b.updatedAt||0)-(a.updatedAt||0); if(a._s==null) return 1; if(b._s==null) return -1; return b._s-a._s; }); }
+  else { list.sort(function(a,b){ return (b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0); }); }
+  return list;
+}
+function listBody(){
+  var pend = S.tab==='pendientes', list=filtered(), zs=zonas(), c=counts();
+  var tabs='<div class="tabs"><button class="tab'+(!pend?' on':'')+'" data-act="tab" data-tab="probados">⭐ Probados<span class="n">'+c.v+'</span></button><button class="tab'+(pend?' on':'')+'" data-act="tab" data-tab="pendientes">🔖 Pendientes<span class="n">'+c.p+'</span></button></div>';
+  var sortSeg = pend ? '' : '<div class="seg"><button class="'+(S.sort==='rank'?'on':'')+'" data-act="sort" data-sort="rank">Ranking</button><button class="'+(S.sort==='recent'?'on':'')+'" data-act="sort" data-sort="recent">Recientes</button></div>';
+  var mealChips = pend ? '' : '<button class="fchip'+(S.fMeal===''?' on':'')+'" data-act="fmeal" data-meal="">Todos</button>'+MEALS.map(function(m){ return '<button class="fchip'+(S.fMeal===m.key?' on':'')+'" data-act="fmeal" data-meal="'+m.key+'">'+m.emoji+' '+m.label+'</button>'; }).join('');
+  var cuSel = '<select class="zsel'+(S.fCuisine?' on':'')+'" data-field="fcuisine">'+cuisineOptions(S.fCuisine,'Todo tipo')+'</select>';
+  var zonaSel = zs.length ? '<select class="zsel'+(S.fZona?' on':'')+'" data-field="fzona"><option value=""'+(S.fZona===''?' selected':'')+'>Toda zona</option>'+zs.map(function(z){ return '<option value="'+esc(z)+'"'+(S.fZona===z?' selected':'')+'>'+esc(z)+'</option>'; }).join('')+'</select>' : '';
+  var tools='<div class="tools">'+viewSeg()+tabs+'<input class="search" id="search" placeholder="Buscar lugar, zona, tipo…" value="'+esc(S.query)+'" data-field="query">'+sortSeg+'<div class="filters">'+mealChips+cuSel+zonaSel+'</div></div>';
+  tools=installBanner()+tools;
+  if(!list.length) return tools+emptyList(pend,c);
+  var cards=list.map(function(p,i){
+    var k=cuisineOf(p), bits=[];
+    if(!pend){ var me=(p.meals||[]).map(function(m){var x=MEALS.filter(function(z){return z.key===m;})[0]; return x?x.emoji:'';}).join(' '); if(me) bits.push(me); }
+    if(k) bits.push((k.emoji?k.emoji+' ':'')+esc(k.label));
+    var place=p.zona||p.address; if(place) bits.push(esc(place));
+    if(!pend){ var mi=missingRaters(p); if(mi.length===1) bits.push('⏳ falta '+esc(mi[0])); else if(mi.length===2) bits.push('⏳ sin puntuar'); }
+    return '<button class="card'+(pend?' pend':'')+'" data-act="open" data-id="'+p.id+'">'+(!pend&&S.sort==='rank'&&p._s!=null?'<span class="rank">'+(i+1)+'</span>':'')+(pend?pendBadge(56):badge(p._s,56))+'<div class="cbody"><div class="cname2">'+esc(p.name)+'</div><div class="cmeta">'+bits.join(' · ')+'</div></div><span class="chev">›</span></button>';
+  }).join('');
+  return tools+'<div class="cards">'+cards+'</div>';
+}
+
+function emptyList(pend,c){
+  var total = pend ? c.p : c.v, em = pend?'🔖':'🍟', lead, sub='', btns=[];
+  if(total && hasFilters()){
+    var desc=filterDesc(), other=filteredFor(pend?'probados':'pendientes').length;
+    lead = pend ? 'No hay pendientes '+desc : 'Nada probado '+desc;
+    if(other) btns.push(pend
+      ? '<button class="btn" data-act="tab" data-tab="probados">Ver '+other+' '+(other===1?'probado':'probados')+' '+desc+'</button>'
+      : '<button class="btn" style="background:var(--gold);color:var(--ink)" data-act="tab" data-tab="pendientes">Ver '+other+' '+(other===1?'pendiente':'pendientes')+' '+desc+'</button>');
+    btns.push('<button class="btn gh" data-act="clear-filters">Limpiar filtros</button>');
+  } else if(pend){
+    lead='¿Algún lugar que tengan ganas de probar?'; sub='Anótenlo acá: con zona o dirección lo van a ver en el mapa.';
+    btns.push('<button class="btn" style="background:var(--gold);color:var(--ink)" data-act="new">＋ Anotar un pendiente</button>');
+  } else if(c.p){
+    lead='Todavía no puntuaron ninguno'; sub='Pero tienen '+c.p+' '+(c.p===1?'lugar pendiente':'lugares pendientes')+' para probar.';
+    btns.push('<button class="btn" style="background:var(--gold);color:var(--ink)" data-act="tab" data-tab="pendientes">Ver pendientes</button>');
+    btns.push('<button class="btn gh" data-act="new">＋ Puntuar un lugar</button>');
+  } else {
+    lead='¿Dónde están comiendo hoy?'; sub='Sumen el primer lugar y arranca el ranking.';
+    btns.push('<button class="btn" data-act="new">＋ Sumar el primero</button>');
+    btns.push('<button class="btn gh" data-act="new-pend">🔖 O anotar uno pendiente</button>');
+  }
+  return '<div class="empty"><div class="em">'+em+'</div><div class="lead">'+lead+'</div>'+(sub?'<div>'+sub+'</div>':'')+'<div class="ebtns">'+btns.join('')+'</div></div>';
+}
+
+function mapBody(){
+  var withGeo=S.places.filter(function(p){return p.lat!=null;}).length;
+  var note = withGeo ? '' : '<p class="hint" style="margin:10px 2px 0">Todavía no hay lugares ubicados. Cargá la dirección o la zona de un lugar y aparecerá acá.</p>';
+  var legend='<div class="legend"><span><span class="dot" style="background:#3E7D32"></span>Probado (color = puntaje)</span><span><span class="dot" style="background:#FFFDF8;border-color:#E23B22;border-style:dashed"></span>Pendiente</span></div>';
+  return '<div class="tools">'+viewSeg()+'</div><div class="mapwrap"><div id="map"></div></div>'+legend+note;
+}
+function initMap(){
+  var el=document.getElementById('map'); if(!el) return;
+  if(typeof L==='undefined'){ el.innerHTML='<div class="empty">No se pudo cargar el mapa.</div>'; return; }
+  var map=L.map(el).setView([-34.603,-58.420],12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  var pts=[];
+  S.places.forEach(function(p){
+    if(p.lat==null||p.lng==null) return;
+    var mk;
+    if(p.status==='pendiente'){
+      mk=L.circleMarker([p.lat,p.lng],{radius:9,fillColor:'#FFFDF8',color:'#E23B22',weight:3,dashArray:'4 3',fillOpacity:1});
+      mk.bindTooltip(esc(p.name)+' · pendiente');
+    } else {
+      var s=score(p);
+      mk=L.circleMarker([p.lat,p.lng],{radius:11,fillColor:scoreColor(s),color:'#241A12',weight:2,fillOpacity:.95});
+      mk.bindTooltip(esc(p.name)+(s!=null?' · '+s.toFixed(1):''));
+    }
+    mk.on('click',function(){ openDetail(p.id); });
+    mk.addTo(map); pts.push([p.lat,p.lng]);
+  });
+  if(pts.length) map.fitBounds(pts,{padding:[40,40],maxZoom:15});
+  setTimeout(function(){ map.invalidateSize(); },120);
+}
+
+function detailBody(){
+  var p=S.places.filter(function(x){return x.id===S.selectedId;})[0];
+  if(!p) return '<div class="empty">No encontrado.</div>';
+  var pend = p.status==='pendiente', k=cuisineOf(p), chips='';
+  if(!pend) chips+=(p.meals||[]).map(function(m){var x=MEALS.filter(function(z){return z.key===m;})[0]; return x?'<span class="chip sm">'+x.emoji+' '+x.label+'</span>':'';}).join('');
+  if(k) chips+='<span class="chip sm">'+(k.emoji?k.emoji+' ':'')+esc(k.label)+'</span>';
+  if(p.zona) chips+='<span class="chip sm">📍 '+esc(p.zona)+'</span>';
+  var map=(p.address||p.zona)?'<a class="maplink" href="'+mapsUrl(p)+'" target="_blank">📍 Abrir en Maps</a>':'';
+  var acts=S.confirmDel ? '<div class="dacts"><button class="btn gh" data-act="del-no">No, cancelar</button><button class="btn" data-act="del-yes">Sí, borrar</button></div>' : '<div class="dacts"><button class="btn gh" data-act="del-ask">Borrar</button><button class="btn gh" data-act="edit" data-id="'+p.id+'">Editar</button></div>';
+  if(pend){
+    return '<div class="dhero">'+pendBadge(92,S.justSaved?'stamp':'')+'<div><h2 class="dname">'+esc(p.name)+'</h2><div class="dmeals"><span class="chip sm">🔖 Pendiente</span>'+chips+'</div>'+map+'</div></div>'+
+      '<button class="btn green bigcta" data-act="visited">✅ ¡Ya fuimos! Puntuar</button>'+acts;
+  }
+  var lv=lastVisit(p), nv=(p.visits||[]).length;
+  var visitTxt = lv ? '<div class="dvisit">Última visita: '+fmtDate(lv.date)+(nv>1?' · '+nv+' visitas':'')+'</div>' : '';
+  var nA=esc(S.settings.raterA), nB=esc(S.settings.raterB);
+  var bd=CR().map(function(c){
+    if(critNA(p,c.key)) return '<div class="bdrow"><div class="bdlab">'+c.emoji+' '+esc(c.label)+'</div><div class="bar"></div><div class="bdna">N/A</div></div>';
+    var a=critAvg(p,c.key), xa=critWho(p,c.key,'A'), xb=critWho(p,c.key,'B');
+    var fire=(xa!=null&&xb!=null&&Math.abs(xa-xb)>=2)?' 🔥':'';
+    var who=(xa!=null||xb!=null)?'<div class="bdwho">'+nA+' <b>'+(xa!=null?(xa%1?xa.toFixed(1):xa):'—')+'</b> · '+nB+' <b>'+(xb!=null?(xb%1?xb.toFixed(1):xb):'—')+'</b>'+fire+'</div>':'';
+    return '<div class="bdrow"><div class="bdlab">'+c.emoji+' '+esc(c.label)+'</div><div class="bar"><div class="barf" style="width:'+(a?(a/5*100):0)+'%;background:'+scoreColor(a)+'"></div></div><div class="bdval">'+(a?a.toFixed(1):'—')+'</div></div>'+who;
+  }).join('');
+  var sA=scoreWho(p,'A'), sB=scoreWho(p,'B'), mi=missingRaters(p);
+  var whoTop='<div class="who2"><span class="wbadge"><i style="background:'+scoreColor(sA)+'">'+fmt1(sA)+'</i>'+nA+'</span><span class="wbadge"><i style="background:'+scoreColor(sB)+'">'+fmt1(sB)+'</i>'+nB+'</span>'+(mi.length===1?'<span class="missing">⏳ falta puntuar: '+esc(mi[0])+'</span>':'')+'</div>';
+  var notes=''; if(p.bestDish||p.wishDish||p.note){ notes='<div class="notes">'+(p.bestDish?'<p><strong>⭐ Mejor plato:</strong> '+esc(p.bestDish)+'</p>':'')+(p.wishDish?'<p><strong>👀 Nos quedamos con ganas de:</strong> '+esc(p.wishDish)+'</p>':'')+(p.note?'<p><strong>📝 Nota:</strong> '+esc(p.note)+'</p>':'')+'</div>'; }
+  var gallery=''; if(p.photos&&p.photos.length){ gallery='<div class="gallery">'+p.photos.map(function(id){ return '<a href="'+photoUrl(id,1600)+'" target="_blank"><img loading="lazy" src="'+photoUrl(id,600)+'"></a>'; }).join('')+'</div>'; }
+  return '<div class="dhero">'+badge(score(p),92,S.justSaved?'stamp':'')+'<div><h2 class="dname">'+esc(p.name)+'</h2><div class="dmeals">'+chips+'</div>'+map+visitTxt+whoTop+'</div></div><div class="bd">'+bd+'</div>'+notes+gallery+acts;
+}
+
+function setupBody(){
+  var canPaste = !!(navigator.clipboard && navigator.clipboard.readText);
+  return '<div class="form"><div class="empty" style="padding:22px 6px 4px"><div class="em">🔌</div><div class="lead">Conectá la app con su planilla</div>'+
+    '<div>Pegá el <b>link de invitación</b> que te pasaron, o el link de la aplicación web de tu planilla (termina en <b>/exec</b>). Se hace una sola vez por teléfono.</div></div>'+
+    '<label class="field"><span>Link</span><input id="bkInput" data-field="bk" value="'+esc(S.bkInput)+'" placeholder="Pegá el link acá" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'+
+    '<div class="btnrow">'+(canPaste?'<button class="btn gh" data-act="bk-paste">📋 Pegar</button>':'')+'<button class="btn" data-act="bk-connect"'+(S.connecting?' disabled':'')+'>'+(S.connecting?'Conectando…':'Conectar')+'</button></div>'+
+    (S.bkError?'<p class="hint" style="color:var(--tomato-d);font-weight:600">'+S.bkError+'</p>':'')+'</div>';
+}
+function installBanner(){
+  if(isStandalone() || lsGet(LS_NOINSTALL)) return '';
+  var how = deferredPrompt ? '<button class="btn sm" style="margin-top:6px" data-act="install">Instalar</button>'
+    : (isIOS() ? 'En Safari: tocá <b>Compartir</b> ⬆️ y después <b>Agregar a inicio</b>.' : 'Abrí el menú del navegador ⋮ y elegí <b>Instalar app</b> o <b>Agregar a pantalla de inicio</b>.');
+  return '<div class="ibanner"><span style="font-size:22px">📲</span><div class="ib"><b>Instalala como app</b><div class="hint">'+how+'</div></div><button class="ix" data-act="noinstall" aria-label="cerrar">×</button></div>';
+}
+
+function topBody(){
+  var zs=zonas();
+  var rated=S.places.filter(function(p){ return p.status!=='pendiente' && score(p)!=null && (!S.fZona || p.zona===S.fZona); });
+  var zonaSel = zs.length ? '<div class="filters"><select class="zsel'+(S.fZona?' on':'')+'" data-field="fzona"><option value=""'+(S.fZona===''?' selected':'')+'>Toda zona</option>'+zs.map(function(z){ return '<option value="'+esc(z)+'"'+(S.fZona===z?' selected':'')+'>'+esc(z)+'</option>'; }).join('')+'</select></div>' : '';
+  var tools='<div class="tools">'+viewSeg()+zonaSel+'</div>';
+  if(!rated.length){
+    var tb=[];
+    if(S.fZona){
+      var pz=S.places.filter(function(p){ return p.status==='pendiente' && p.zona===S.fZona; }).length;
+      if(pz) tb.push('<button class="btn" style="background:var(--gold);color:var(--ink)" data-act="see-pend-zone">Ver '+pz+' '+(pz===1?'pendiente':'pendientes')+' en '+esc(S.fZona)+'</button>');
+      tb.push('<button class="btn gh" data-act="clear-zone">Ver toda zona</button>');
+      return tools+'<div class="empty"><div class="em">🏆</div><div class="lead">Nada puntuado en '+esc(S.fZona)+' todavía</div><div class="ebtns">'+tb.join('')+'</div></div>';
+    }
+    return tools+'<div class="empty"><div class="em">🏆</div><div class="lead">Acá va a estar lo mejor de lo mejor</div><div>Aparece en cuanto puntúen su primer lugar.</div><div class="ebtns"><button class="btn" data-act="go-new">＋ Puntuar un lugar</button></div></div>';
+  }
+  var MED=['🥇','🥈','🥉'];
+  function row(p,val,i,sub){ return '<button class="trow" data-act="open" data-id="'+p.id+'"><span class="med">'+MED[i]+'</span><span class="tn">'+esc(p.name)+(sub?' <span class="tsub">'+sub+'</span>':'')+'</span><span class="tv" style="background:'+scoreColor(val)+'">'+val.toFixed(1)+'</span></button>'; }
+  var byScore=rated.slice().sort(function(a,b){ return score(b)-score(a); });
+  var podium='<div class="podium">'+byScore.slice(0,3).map(function(p,i){ var s=score(p); return '<button class="pcard" data-act="open" data-id="'+p.id+'"><span class="med">'+MED[i]+'</span><span class="tn">'+esc(p.name)+'</span>'+badge(s,40)+'</button>'; }).join('')+'</div>';
+  var crit=CR().map(function(c){
+    var arr=rated.map(function(p){ return {p:p, v:critAvg(p,c.key)}; }).filter(function(x){ return x.v!=null; })
+      .sort(function(a,b){ return (b.v-a.v) || (score(b.p)-score(a.p)); }).slice(0,3);
+    if(!arr.length) return '';
+    return '<div class="tcard"><div class="thead">'+c.emoji+' '+esc(c.label)+'</div>'+arr.map(function(x,i){ return row(x.p,x.v,i,''); }).join('')+'</div>';
+  }).join('');
+  var kinds=CU().map(function(k){
+    var arr=rated.filter(function(p){ return p.cuisine===k.key; }).sort(function(a,b){ return score(b)-score(a); });
+    if(!arr.length) return '';
+    return '<div class="tcard"><div class="thead">'+(k.emoji?k.emoji+' ':'')+esc(k.label)+'<span class="tsub" style="margin-left:auto">'+arr.length+' '+(arr.length===1?'lugar':'lugares')+'</span></div>'+arr.slice(0,3).map(function(p,i){ return row(p,score(p),i,''); }).join('')+'</div>';
+  }).join('');
+  if(!kinds) kinds='<p class="hint">Asigná un tipo de comida a tus lugares (desde Editar) para ver el mejor de cada tipo.</p>';
+  return tools+'<h3 class="tsec">Podio general</h3>'+podium+'<h3 class="tsec">Por criterio</h3>'+crit+'<h3 class="tsec">Por tipo de comida</h3>'+kinds;
+}
+
+function baseFields(d){
+  return '<label class="field"><span>Nombre del lugar</span><input data-field="name" value="'+esc(d.name)+'" placeholder="Ej: Anafe"></label>'+
+    '<label class="field"><span>Tipo de comida <em>(opcional)</em></span><select data-field="cuisine">'+cuisineOptions(d.cuisine,'— Elegir —')+'</select></label>'+
+    '<label class="field"><span>Zona / barrio <em>(opcional)</em></span><input data-field="zona" value="'+esc(d.zona||'')+'" placeholder="Ej: Palermo"></label>'+
+    '<label class="field"><span>Dirección <em>(opcional, para el mapa)</em></span><input data-field="address" value="'+esc(d.address||'')+'" placeholder="Ej: Fitz Roy 1200"></label>';
+}
+function saveButtons(d){ return '<div class="facts"><button class="btn gh" data-act="cancel">Cancelar</button><button class="btn" data-act="save"'+(d.name.trim()&&!S.saving?'':' disabled')+'>'+(S.saving?'Guardando…':'Guardar')+'</button></div>'; }
+function editBody(){
+  var d=S.draft, ra=S.rater;
+  if(d.status==='pendiente'){ return '<div class="form">'+baseFields(d)+'<p class="hint">Solo el nombre es obligatorio. Con zona, tipo o dirección lo van a poder filtrar y ver en el mapa.</p>'+saveButtons(d)+'</div>'; }
+  var v=lastVisit(d);
+  var meals=MEALS.map(function(m){ return '<button class="chip'+((d.meals||[]).indexOf(m.key)>=0?' on':'')+'" data-act="meal" data-meal="'+m.key+'">'+m.emoji+' '+m.label+'</button>'; }).join('');
+  var crits=CR().map(function(c){
+    var na=!!(v.na&&v.na[c.key]), a=vCritAvg(v,c.key);
+    return '<div class="crit"><div class="ctop"><div class="cnm">'+c.emoji+' '+esc(c.label)+'</div>'+(a?'<span class="cavg">prom. '+a.toFixed(1)+'</span>':'')+(c.hint?'<div class="chint">'+esc(c.hint)+'</div>':'')+'</div><div class="cctrl">'+stars(c.key,(v.ratings[ra][c.key]||0),na)+'<button class="na'+(na?' on':'')+'" data-act="na" data-key="'+c.key+'">N/A</button></div></div>';
+  }).join('');
+  var photos=(d.photos||[]).map(function(id,i){ return '<div class="photo"><img src="'+photoUrl(id,300)+'"><button data-act="rmphoto" data-idx="'+i+'">×</button></div>'; }).join('');
+  return '<div class="form">'+baseFields(d)+
+    '<div class="field"><span>¿Para qué momento?</span><div class="chips">'+meals+'</div></div>'+
+    '<label class="field"><span>Fecha de la visita</span><input type="date" data-field="vdate" value="'+esc(v.date||'')+'"></label>'+
+    '<div class="rblock"><div class="rhead"><span>Puntajes</span>'+badge(vScore(v),46,S.lastTap?'pop':'')+'</div><div class="seg who"><button class="'+(ra==='A'?'on':'')+'" data-act="rater" data-rater="A">'+esc(S.settings.raterA)+'</button><button class="'+(ra==='B'?'on':'')+'" data-act="rater" data-rater="B">'+esc(S.settings.raterB)+'</button></div>'+crits+'</div>'+
+    '<label class="field"><span>⭐ Mejor plato</span><input data-field="bestDish" value="'+esc(d.bestDish||'')+'" placeholder="El que repetirían"></label>'+
+    '<label class="field"><span>👀 Plato que nos quedamos con ganas</span><input data-field="wishDish" value="'+esc(d.wishDish||'')+'" placeholder="Para la próxima"></label>'+
+    '<label class="field"><span>📝 Otra nota</span><textarea data-field="note" rows="2" placeholder="Lo que quieran recordar">'+esc(d.note||'')+'</textarea></label>'+
+    '<div class="field"><span>📸 Fotos de los platos <em>(opcional)</em></span><div class="photos">'+photos+'<label class="photoadd">'+(S.photoBusy?'…':'＋')+'<input type="file" id="photoInput" accept="image/*" multiple hidden></label></div></div>'+
+    saveButtons(d)+'</div>';
+}
+
+function settingsBody(){
+  var cr=CR(), total=0; cr.forEach(function(c){total+=(c.weight||0);}); if(!total) total=1;
+  var rows=cr.map(function(c,i){
+    return '<div class="crow"><div class="rtop"><input class="cemoji" data-field="cemoji" data-i="'+i+'" value="'+esc(c.emoji||'')+'" maxlength="2" aria-label="emoji"><input class="cname" data-field="cname" data-i="'+i+'" value="'+esc(c.label||'')+'" placeholder="Nombre del criterio"><button class="cdel" data-act="del-crit" data-i="'+i+'"'+(cr.length<=1?' disabled':'')+'>×</button></div><div class="rbot"><input type="range" min="0" max="40" step="1" value="'+(c.weight||0)+'" data-field="cweight" data-i="'+i+'"><div class="wpct">'+Math.round((c.weight||0)/total*100)+'%</div></div></div>';
+  }).join('');
+  var ku=CU();
+  var krows=ku.map(function(k,i){
+    return '<div class="krow"><div class="rtop"><input class="cemoji" data-field="kemoji" data-i="'+i+'" value="'+esc(k.emoji||'')+'" maxlength="2" aria-label="emoji"><input class="cname" data-field="kname" data-i="'+i+'" value="'+esc(k.label||'')+'" placeholder="Tipo de comida"><button class="cdel" data-act="del-kind" data-i="'+i+'"'+(ku.length<=1?' disabled':'')+'>×</button></div></div>';
+  }).join('');
+  return '<div class="form">'+
+    '<div class="field"><span>Nombres</span><div class="two"><input data-field="raterA" value="'+esc(S.settings.raterA)+'"><input data-field="raterB" value="'+esc(S.settings.raterB)+'"></div></div>'+
+    '<h3 class="sect">Criterios</h3><p class="hint">Editá el nombre o el emoji, ajustá cuánto pesa cada uno (los % se recalculan solos), o sumá y sacá criterios. Si en un lugar marcás N/A, ese peso se reparte entre el resto.</p><div class="crlist">'+rows+'</div><div><button class="btn gh sm" data-act="add-crit">＋ Agregar criterio</button> <button class="btn gh sm" data-act="reset-crits">Restablecer</button></div>'+
+    '<h3 class="sect">Tipos de comida</h3><p class="hint">La lista para clasificar y filtrar lugares. Sumá, renombrá o sacá los que quieras.</p><div class="klist">'+krows+'</div><div><button class="btn gh sm" data-act="add-kind">＋ Agregar tipo</button> <button class="btn gh sm" data-act="reset-kinds">Restablecer</button></div>'+
+    '<h3 class="sect">App y conexión</h3><p class="hint">Mandale el link de invitación a quien quieras sumar: al abrirlo queda conectado a esta misma planilla. Compartilo solo con quien pueda editar.</p>'+
+    '<input class="linkbox" readonly value="'+esc(inviteLink())+'" onclick="this.select()">'+
+    '<div class="btnrow"><button class="btn gh sm" data-act="copy-invite">🔗 Copiar link</button>'+(navigator.share?'<button class="btn gh sm" data-act="share-invite">📤 Compartir</button>':'')+'</div>'+
+    '<div><button class="btn gh sm" data-act="disconnect">'+(S.confirmDisc?'¿Seguro? Tocá de nuevo para desconectar':'Desconectar este teléfono')+'</button></div>'+
+    '<p class="sync hint">Se guarda solo y lo ven todos los conectados. &nbsp;·&nbsp; build '+BUILD+'</p></div>';
+}
+
+/* ---------- acciones ---------- */
+function openNew(kind){
+  var base={id:uid(), status:kind, name:'', address:'', zona:'', cuisine:'', meals:[], photos:[], bestDish:'', wishDish:'', note:'', lat:null, lng:null, createdAt:Date.now()};
+  base.visits = kind==='pendiente' ? [] : [newVisit()];
+  S.draft=base; S.rater='A'; S.view='edit'; render();
+}
+function openEdit(id){
+  var p=S.places.filter(function(x){return x.id===id;})[0]; if(!p) return;
+  var d=normPlace(JSON.parse(JSON.stringify(p)));
+  if(d.status==='visitado' && !d.visits.length) d.visits.push(newVisit());
+  S.draft=d; S.rater='A'; S.view='edit'; render();
+}
+function markVisited(id){
+  var p=S.places.filter(function(x){return x.id===id;})[0]; if(!p) return;
+  var d=normPlace(JSON.parse(JSON.stringify(p)));
+  d.status='visitado'; if(!d.visits.length) d.visits.push(newVisit());
+  S.draft=d; S.rater='A'; S.view='edit'; render();
+}
+function openDetail(id){ if(S.view==='list'||S.view==='map'||S.view==='top') S.returnView=S.view; S.selectedId=id; S.confirmDel=false; S.view='detail'; render(); }
+function backToList(){ S.confirmDisc=false; S.view=(S.view==='detail'?(S.returnView||'list'):'list'); S.confirmDel=false; render(); refresh(); }
+function saveDraft(){
+  if(!S.draft.name.trim()||S.saving) return;
+  S.saving=true; render();
+  var d=S.draft; d.name=d.name.trim();
+  /* compatibilidad: copia la última visita en el formato viejo */
+  var lv=lastVisit(d); d.ratings = lv ? lv.ratings : {A:{},B:{}}; d.na = lv ? lv.na : {};
+  api.savePlace(JSON.stringify(d)).then(function(saved){
+    var sp; try{ sp=JSON.parse(saved); }catch(e){ sp=d; } sp=normPlace(sp);
+    var idx=-1; for(var i=0;i<S.places.length;i++){ if(S.places[i].id===sp.id){idx=i;break;} }
+    if(idx>=0) S.places[idx]=sp; else S.places.unshift(sp);
+    S.tab = sp.status==='pendiente' ? 'pendientes' : 'probados';
+    S.saving=false; S.selectedId=sp.id; S.view='detail'; S.justSaved=true; render(); toast('Guardado');
+  }).catch(function(){ S.saving=false; render(); toast('No se pudo guardar'); });
+}
+function doDelete(id){ S.places=S.places.filter(function(p){return p.id!==id;}); S.view='list'; S.confirmDel=false; render(); api.deletePlace(id).then(function(){toast('Borrado');}).catch(function(){toast('Error al borrar');}); }
+var _setT=null;
+function persistSettings(){ clearTimeout(_setT); _setT=setTimeout(function(){ api.saveSettings(JSON.stringify(S.settings)).catch(function(){ toast('No se pudo guardar el ajuste'); }); },600); }
+function applyState(raw){ var data=JSON.parse(raw); S.places=(data.places||[]).map(normPlace); S.settings=normSettings(data.settings); }
+function refresh(){ api.getState().then(function(raw){ applyState(raw); if(S.view==='list'||S.view==='top') render(); }).catch(function(){}); }
+function updatePcts(){ var cr=CR(), total=0; cr.forEach(function(c){total+=(c.weight||0);}); if(!total) total=1; var boxes=document.querySelectorAll('.crlist .wpct'); cr.forEach(function(c,idx){ if(boxes[idx]) boxes[idx].textContent=Math.round((c.weight||0)/total*100)+'%'; }); }
+function focusLast(sel){ setTimeout(function(){ var ns=document.querySelectorAll(sel); var last=ns[ns.length-1]; if(last){ last.scrollIntoView({block:'center'}); last.focus(); } },40); }
+function compress(file){ return new Promise(function(resolve,reject){ var img=new Image(), url=URL.createObjectURL(file); img.onload=function(){ var w=img.width,h=img.height,max=1000; if(w>=h&&w>max){ h=Math.round(h*max/w); w=max; } else if(h>w&&h>max){ w=Math.round(w*max/h); h=max; } var cv=document.createElement('canvas'); cv.width=w; cv.height=h; cv.getContext('2d').drawImage(img,0,0,w,h); URL.revokeObjectURL(url); try{ resolve(cv.toDataURL('image/jpeg',0.6)); }catch(e){ reject(e); } }; img.onerror=function(){ URL.revokeObjectURL(url); reject(new Error('img')); }; img.src=url; }); }
+function onPhotos(files){ if(!files||!files.length) return; S.photoBusy=true; render(); var arr=[].slice.call(files,0,8); (function next(i){ if(i>=arr.length){ S.photoBusy=false; render(); return; } compress(arr[i]).then(function(dataUrl){ return api.uploadPhoto(dataUrl); }).then(function(fileId){ if(fileId){ S.draft.photos=S.draft.photos||[]; S.draft.photos.push(fileId); } next(i+1); }).catch(function(){ toast('Una foto falló'); next(i+1); }); })(0); }
+
+/* ---------- eventos ---------- */
+document.addEventListener('click', function(e){
+  var el=e.target.closest('[data-act]'); if(!el) return;
+  var act=el.dataset.act, v;
+  if(act==='new') openNew(S.tab==='pendientes'?'pendiente':'visitado');
+  else if(act==='open') openDetail(el.dataset.id);
+  else if(act==='edit') openEdit(el.dataset.id);
+  else if(act==='visited') markVisited(S.selectedId);
+  else if(act==='back') backToList();
+  else if(act==='settings'){ S.view='settings'; render(); }
+  else if(act==='go-list'){ S.view='list'; render(); }
+  else if(act==='go-top'){ S.view='top'; render(); }
+  else if(act==='bk-paste'){ navigator.clipboard.readText().then(function(t){ S.bkInput=t||''; S.bkError=''; render(); }).catch(function(){ S.bkError='No pude leer el portapapeles: pegalo a mano en el campo.'; render(); }); }
+  else if(act==='bk-connect'){ connect(S.bkInput); }
+  else if(act==='retry'){ start(); }
+  else if(act==='go-setup'){ S.error=false; S.view='setup'; S.bkInput=BACKEND||''; render(); }
+  else if(act==='copy-invite'){ var lk=inviteLink(); if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(lk).then(function(){ toast('Link copiado'); }).catch(function(){ toast('Copialo desde el recuadro'); }); } else toast('Copialo desde el recuadro'); }
+  else if(act==='share-invite'){ navigator.share({title:'Nuestros restós', text:'Sumate a nuestra app de restós', url:inviteLink()}).catch(function(){}); }
+  else if(act==='disconnect'){ if(!S.confirmDisc){ S.confirmDisc=true; render(); } else { S.confirmDisc=false; lsDel(LS_BACKEND); BACKEND=null; S.places=[]; S.bkInput=''; S.bkError=''; S.view='setup'; render(); } }
+  else if(act==='install'){ if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(function(){ deferredPrompt=null; render(); }).catch(function(){ deferredPrompt=null; render(); }); } }
+  else if(act==='noinstall'){ lsSet(LS_NOINSTALL,'1'); render(); }
+  else if(act==='clear-filters'){ S.query=''; S.fMeal=''; S.fZona=''; S.fCuisine=''; render(); }
+  else if(act==='clear-zone'){ S.fZona=''; render(); }
+  else if(act==='see-pend-zone'){ S.view='list'; S.tab='pendientes'; S.fMeal=''; render(); }
+  else if(act==='new-pend'){ S.tab='pendientes'; openNew('pendiente'); }
+  else if(act==='go-new'){ S.view='list'; S.tab='probados'; openNew('visitado'); }
+  else if(act==='go-map'){ S.view='map'; render(); if(!S.geocoded){ S.geocoded=true; api.geocodeMissing().then(function(raw){ applyState(raw); if(S.view==='map') render(); }).catch(function(){}); } }
+  else if(act==='tab'){ S.tab=el.dataset.tab; S.fMeal=''; render(); }
+  else if(act==='sort'){ S.sort=el.dataset.sort; render(); }
+  else if(act==='fmeal'){ S.fMeal=el.dataset.meal; render(); }
+  else if(act==='cancel'){ S.view=existing(S.draft.id)?'detail':'list'; render(); }
+  else if(act==='save') saveDraft();
+  else if(act==='del-ask'){ S.confirmDel=true; render(); }
+  else if(act==='del-no'){ S.confirmDel=false; render(); }
+  else if(act==='del-yes') doDelete(S.selectedId);
+  else if(act==='rater'){ S.rater=el.dataset.rater; render(); }
+  else if(act==='meal'){ var m=el.dataset.meal, a=S.draft.meals||[]; S.draft.meals=a.indexOf(m)>=0?a.filter(function(x){return x!==m;}):a.concat([m]); render(); }
+  else if(act==='na'){ v=lastVisit(S.draft); if(!v) return; var k=el.dataset.key; if(v.na[k]){ delete v.na[k]; } else { v.na[k]=true; delete v.ratings.A[k]; delete v.ratings.B[k]; } render(); }
+  else if(act==='rate'){ v=lastVisit(S.draft); if(!v) return; var kk=el.dataset.key, val=+el.dataset.val, cur=v.ratings[S.rater][kk]||0; if(v.na[kk]) delete v.na[kk]; v.ratings[S.rater][kk]=(cur===val?0:val); S.lastTap=(cur===val?null:kk+':'+val); render(); }
+  else if(act==='rmphoto'){ S.draft.photos.splice(+el.dataset.idx,1); render(); }
+  else if(act==='add-crit'){ CR().push({key:uid(),label:'',emoji:'⭐',hint:'',weight:5}); persistSettings(); render(); focusLast('.crlist .cname'); }
+  else if(act==='del-crit'){ var cr=CR(); if(cr.length>1){ cr.splice(+el.dataset.i,1); persistSettings(); render(); } }
+  else if(act==='reset-crits'){ S.settings.criteria=cloneArr(DEFAULT_CRITERIA); persistSettings(); render(); }
+  else if(act==='add-kind'){ CU().push({key:uid(),label:'',emoji:'🍽️'}); persistSettings(); render(); focusLast('.klist .cname'); }
+  else if(act==='del-kind'){ var ku=CU(); if(ku.length>1){ ku.splice(+el.dataset.i,1); persistSettings(); render(); } }
+  else if(act==='reset-kinds'){ S.settings.cuisines=cloneArr(DEFAULT_CUISINES); persistSettings(); render(); }
+});
+function onField(el){
+  var f=el.dataset.field;
+  if(f==='query'){ S.query=el.value; render(); var s=document.getElementById('search'); if(s){ s.focus(); var t=s.value; s.value=''; s.value=t; } }
+  else if(f==='fzona'){ S.fZona=el.value; render(); }
+  else if(f==='fcuisine'){ S.fCuisine=el.value; render(); }
+  else if(f==='cname'){ CR()[+el.dataset.i].label=el.value; persistSettings(); }
+  else if(f==='cemoji'){ CR()[+el.dataset.i].emoji=el.value; persistSettings(); }
+  else if(f==='cweight'){ CR()[+el.dataset.i].weight=+el.value; persistSettings(); updatePcts(); }
+  else if(f==='kname'){ CU()[+el.dataset.i].label=el.value; persistSettings(); }
+  else if(f==='kemoji'){ CU()[+el.dataset.i].emoji=el.value; persistSettings(); }
+  else if(f==='raterA'){ S.settings.raterA=el.value; persistSettings(); }
+  else if(f==='raterB'){ S.settings.raterB=el.value; persistSettings(); }
+  else if(f==='bk'){ S.bkInput=el.value; S.bkError=''; }
+  else if(f==='vdate'){ var lv=lastVisit(S.draft); if(lv) lv.date=el.value; }
+  else if(S.draft){ S.draft[f]=el.value; if(f==='address'||f==='zona'){ S.draft.lat=null; S.draft.lng=null; } if(f==='name'){ var b=document.querySelector('[data-act="save"]'); if(b) b.disabled=!el.value.trim(); } }
+}
+document.addEventListener('input', function(e){ var el=e.target.closest('[data-field]'); if(!el || el.tagName==='SELECT') return; onField(el); });
+document.addEventListener('change', function(e){
+  if(e.target && e.target.id==='photoInput'){ onPhotos(e.target.files); return; }
+  var el=e.target.closest('[data-field]'); if(el && el.tagName==='SELECT') onField(el);
+});
+
+function connect(text){
+  var url=parseBackend(text);
+  if(!url){ S.bkError='No reconozco ese link. Tiene que ser el link de invitación o uno que termine en <b>/exec</b>.'; render(); return; }
+  S.connecting=true; S.bkError=''; render();
+  var prev=BACKEND; BACKEND=url;
+  api.ping().then(function(d){
+    if(!d || d.app!=='nuestros-restos') throw new Error('otra app');
+    lsSet(LS_BACKEND,url); S.connecting=false; S.view='list'; start();
+  }).catch(function(){
+    BACKEND=prev; S.connecting=false;
+    S.bkError='No pude conectar. Revisá que el link sea el correcto, que hayas publicado la <b>nueva versión</b> del script y que el acceso sea <b>Cualquier persona</b>.';
+    render();
+  });
+}
+function start(){
+  S.error=false; S.loading=true; if(S.view==='setup') S.view='list'; render();
+  api.getState().then(function(raw){ applyState(raw); S.loading=false; render(); })
+    .catch(function(){ S.loading=false; S.error=true; render(); });
+}
+function boot(){
+  S.settings=normSettings(null);
+  var fromUrl=parseBackend(location.hash)||parseBackend(location.search);
+  if(fromUrl){ lsSet(LS_BACKEND,fromUrl); try{ history.replaceState(null,'',location.pathname); }catch(e){} }
+  BACKEND = fromUrl || parseBackend(lsGet(LS_BACKEND));
+  if(!BACKEND){ S.loading=false; S.view='setup'; render(); return; }
+  start();
+}
+window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); deferredPrompt=e; if(S.view==='list') render(); });
+window.addEventListener('appinstalled',function(){ deferredPrompt=null; render(); });
+if('serviceWorker' in navigator && location.protocol==='https:'){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
+boot();
+</script>
+</body>
+</html>

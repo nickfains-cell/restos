@@ -154,15 +154,17 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 .chint{font-size:12.5px;color:var(--sub);}
 .cavg{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--mint);color:var(--mint-t);}
 .rate{display:flex;align-items:center;gap:10px;}
+.ctop .rv{margin-left:auto;}
+.ctop .na{margin-left:0;}
+.ghint{font-size:12.5px;color:var(--sub);background:var(--field);border-radius:12px;padding:8px 11px;margin:0 0 6px;}
 .hstars{display:inline-flex;flex-direction:column;}
-.hsr{display:flex;gap:3px;}
-.hs{position:relative;width:36px;height:36px;}
-.hs svg{position:absolute;inset:3px;width:30px;height:30px;}
+.hsr{display:flex;gap:6px;}
+.hsr{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer;}
+.hs{position:relative;width:44px;height:44px;}
+.hs svg{position:absolute;inset:2px;width:40px;height:40px;pointer-events:none;}
 .hs .b{fill:#E7E4DC;}
 .hs .f{position:absolute;inset:0;overflow:hidden;}
 .hs .f svg{fill:var(--star);}
-.hs button{position:absolute;top:0;bottom:0;width:50%;border:none;background:none;padding:0;}
-.hs .l{left:0;}.hs .r{right:0;}
 .hstars.off{opacity:.3;}
 .ends{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--sub);margin-top:3px;padding:0 4px;}
 .ends span:last-child{color:var(--mint-t);}
@@ -223,6 +225,7 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin:12px 4px 0;font-size:12.5px;color:var(--sub);font-weight:600;}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:5px;}
 .leaflet-container{font-family:'Maven Pro',sans-serif;}
+.leaflet-tile-pane{filter:saturate(.55) brightness(1.04) contrast(.95);}
 .podium{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px;}
 .pcol{border:none;border-radius:22px;padding:14px 10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;}
 .pcol .med{font-size:26px;}
@@ -248,7 +251,7 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 <div id="lb"></div>
 <div class="toast" id="toast"></div>
 <script>
-var BUILD = 11;
+var BUILD = 12;
 /* ---------- configuración por defecto ---------- */
 var DEFAULT_CRITERIA = [
   {key:'comida',    label:'Comida',    hint:'Calidad de los platos', emoji:'🍽️', weight:28},
@@ -463,18 +466,56 @@ function existing(id){ return S.places.some(function(p){return p.id===id;}); }
 
 /* ---------- estrellas de a medio punto ---------- */
 function halfStars(act,key,val,na,ends){
-  var h='<div class="hstars'+(na?' off':'')+'"><div class="hsr">';
+  var h='<div class="hstars'+(na?' off':'')+'"><div class="hsr" data-rate="'+act+'" data-key="'+key+'" data-v="'+(val||0)+'" role="slider" aria-valuemin="0" aria-valuemax="5" aria-valuenow="'+(val||0)+'">';
   for(var n=1;n<=5;n++){
     var fill = val>=n ? 100 : (val>=n-0.5 ? 50 : 0);
     var pop = S.lastTap===act+':'+key+':'+(val) && (val===n||val===n-0.5) ? ' pop' : '';
-    h+='<span class="hs'+pop+'"><svg class="b" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.85 5.9 6.45.9-4.7 4.5 1.15 6.4L12 17.3l-5.75 3 1.15-6.4-4.7-4.5 6.45-.9z"/></svg>'+
-       '<span class="f" style="width:'+fill+'%">'+STAR+'</span>'+
-       '<button class="l" data-act="'+act+'" data-key="'+key+'" data-val="'+(n-0.5)+'" aria-label="'+(n-0.5)+' de 5"></button>'+
-       '<button class="r" data-act="'+act+'" data-key="'+key+'" data-val="'+n+'" aria-label="'+n+' de 5"></button></span>';
+    h+='<span class="hs'+pop+'"><svg class="b" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.85 5.9 6.45.9-4.7 4.5 1.15 6.4L12 17.3l-5.75 3 1.15-6.4-4.7-4.5 6.45-.9z"/></svg><span class="f" style="width:'+fill+'%">'+STAR+'</span></span>';
   }
   h+='</div>'+(ends&&(ends.lo||ends.hi)?'<div class="ends"><span>'+esc(ends.lo||'')+'</span><span>'+esc(ends.hi||'')+'</span></div>':'')+'</div>';
   return h;
 }
+/* Tocar: llena → media → borra. Deslizar: ajusta de a media. */
+function nextTapValue(cur,n){ if(cur===n) return n-0.5; if(cur===n-0.5) return 0; return n; }
+function valueAt(row,clientX){
+  var r=row.getBoundingClientRect(), f=(clientX-r.left)/(r.width||1);
+  return Math.max(0.5,Math.min(5,Math.ceil(f*10)/2));
+}
+function paintStars(row,val){
+  var st=row.querySelectorAll('.f');
+  for(var i=0;i<st.length;i++){ var n=i+1; st[i].style.width=(val>=n?100:(val>=n-0.5?50:0))+'%'; }
+  var rv=row.closest('.crit,.card').querySelector('.rv'); if(rv) rv.textContent=fmtHalf(val);
+}
+function setRate(act,key,val){
+  var v=lastVisit(S.draft); if(!v) return;
+  if(act==='rate'){ if(v.na[key]) delete v.na[key]; var cur=v.ratings[S.rater][key]||0; v.ratings[S.rater][key]=val; S.lastTap=val?act+':'+key+':'+val:null; }
+  else if(act==='rate-ov'){ if(hasCrit(v,'A')||hasCrit(v,'B')) return; v.overall=val; S.lastTap=val?act+':'+key+':'+val:null; }
+  render();
+}
+var DRAG=null;
+document.addEventListener('pointerdown',function(e){
+  var row=e.target.closest&&e.target.closest('.hsr[data-rate]'); if(!row) return;
+  DRAG={row:row,x:e.clientX,y:e.clientY,moved:false,val:+row.dataset.v||0,id:e.pointerId};
+});
+document.addEventListener('pointermove',function(e){
+  if(!DRAG||e.pointerId!==DRAG.id) return;
+  if(!DRAG.moved){
+    var dx=Math.abs(e.clientX-DRAG.x), dy=Math.abs(e.clientY-DRAG.y);
+    if(dy>12&&dy>dx){ DRAG=null; return; }
+    if(dx<8) return;
+    DRAG.moved=true; try{ DRAG.row.setPointerCapture(e.pointerId); }catch(err){}
+  }
+  DRAG.val=valueAt(DRAG.row,e.clientX); paintStars(DRAG.row,DRAG.val);
+});
+document.addEventListener('pointerup',function(e){
+  if(!DRAG||e.pointerId!==DRAG.id) return;
+  var d=DRAG; DRAG=null;
+  var row=d.row, act=row.dataset.rate, key=row.dataset.key;
+  if(d.moved){ setRate(act,key,d.val); return; }
+  var r=row.getBoundingClientRect(), n=Math.max(1,Math.min(5,Math.ceil((e.clientX-r.left)/(r.width||1)*5)));
+  setRate(act,key,nextTapValue(+row.dataset.v||0,n));
+});
+document.addEventListener('pointercancel',function(){ DRAG=null; });
 
 /* ---------- render ---------- */
 var MAIN_VIEWS={list:1,map:1,top:1,settings:1};
@@ -614,7 +655,7 @@ function initMap(){
   var el=document.getElementById('map'); if(!el) return;
   if(typeof L==='undefined'){ el.innerHTML='<div class="empty">No se pudo cargar el mapa.</div>'; return; }
   var map=L.map(el,{zoomControl:false}).setView([-34.603,-58.420],12);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
   var pts=[];
   S.places.forEach(function(p){
     if(p.lat==null||p.lng==null) return;
@@ -705,15 +746,15 @@ function editBody(){
   var meals=MEALS.map(function(m){ return '<button class="chip'+((d.meals||[]).indexOf(m.key)>=0?' on':'')+'" data-act="meal" data-meal="'+m.key+'">'+m.emoji+' '+m.label+'</button>'; }).join('');
   var crits=CR().map(function(c){
     var na=!!(v.na&&v.na[c.key]), a=vCritAvg(v,c.key), val=v.ratings[ra][c.key]||0;
-    return '<div class="crit"><div class="ctop"><span class="cnm">'+c.emoji+' '+esc(c.label)+'</span>'+(a?'<span class="cavg">prom. '+fmtHalf(Math.round(a*10)/10)+'</span>':'')+(c.hint?'<span class="chint">'+esc(c.hint)+'</span>':'')+'</div>'+
-      '<div class="rate">'+halfStars('rate',c.key,na?0:val,na,c)+'<span class="rv num">'+(na?'':fmtHalf(val))+'</span><button class="na'+(na?' on':'')+'" data-act="na" data-key="'+c.key+'">N/A</button></div></div>';
+    return '<div class="crit"><div class="ctop"><span class="cnm">'+c.emoji+' '+esc(c.label)+'</span>'+(a?'<span class="cavg">prom. '+fmtHalf(Math.round(a*10)/10)+'</span>':'')+'<span class="rv num">'+(na?'':fmtHalf(val))+'</span><button class="na'+(na?' on':'')+'" data-act="na" data-key="'+c.key+'">N/A</button>'+(c.hint?'<span class="chint" style="flex-basis:100%">'+esc(c.hint)+'</span>':'')+'</div>'+
+      '<div class="rate">'+halfStars('rate',c.key,na?0:val,na,c)+'</div></div>';
   }).join('');
   var vs=vScore(v), b=band(vs), detail=hasCrit(v,'A')||hasCrit(v,'B');
   var overall='<div class="card"><div class="ctitle">Nota general rápida</div><p class="hint">Para cuando no quieren puntuar criterio por criterio. Si cargan criterios, manda el detalle.</p><div class="rate">'+halfStars('rate-ov','ov',v.overall||0,detail,null)+'<span class="rv num">'+(detail?'':fmtHalf(v.overall||0))+'</span></div></div>';
   return baseFields(d)+
     '<div class="card"><div class="ctitle">Visita</div><div class="chiprow" style="padding-bottom:10px">'+meals+'</div><label class="field"><span>Fecha</span><input class="inp" type="date" data-field="vdate" value="'+esc(v.date||'')+'"></label></div>'+
     '<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="ctitle" style="margin:0">Puntajes</div>'+scorePill(vs,S.lastTap?'pop':'')+'</div>'+
-    '<div class="seg who-seg"><button class="'+(ra==='A'?'on':'')+'" data-act="rater" data-rater="A">'+esc(S.settings.raterA)+'</button><button class="'+(ra==='B'?'on':'')+'" data-act="rater" data-rater="B">'+esc(S.settings.raterB)+'</button></div>'+crits+'</div>'+
+    '<p class="ghint">Tocá una estrella; tocala de nuevo para dejar media. También podés deslizar el dedo.</p><div class="seg who-seg"><button class="'+(ra==='A'?'on':'')+'" data-act="rater" data-rater="A">'+esc(S.settings.raterA)+'</button><button class="'+(ra==='B'?'on':'')+'" data-act="rater" data-rater="B">'+esc(S.settings.raterB)+'</button></div>'+crits+'</div>'+
     overall+
     '<div class="card"><div class="ctitle">Notas</div><label class="field"><span>⭐ Mejor plato</span><input class="inp" data-field="bestDish" value="'+esc(d.bestDish||'')+'" placeholder="El que repetirían"></label>'+
     '<label class="field"><span>👀 Nos quedamos con ganas de</span><input class="inp" data-field="wishDish" value="'+esc(d.wishDish||'')+'" placeholder="Para la próxima"></label>'+
@@ -983,8 +1024,6 @@ document.addEventListener('click', function(e){
   else if(act==='rater'){ S.rater=el.dataset.rater; render(); }
   else if(act==='meal'){ var m=el.dataset.meal, a=S.draft.meals||[]; S.draft.meals=a.indexOf(m)>=0?a.filter(function(x){return x!==m;}):a.concat([m]); render(); }
   else if(act==='na'){ v=lastVisit(S.draft); if(!v) return; var k=el.dataset.key; if(v.na[k]){ delete v.na[k]; } else { v.na[k]=true; delete v.ratings.A[k]; delete v.ratings.B[k]; } render(); }
-  else if(act==='rate'){ v=lastVisit(S.draft); if(!v) return; var kk=el.dataset.key, val=+el.dataset.val, cur=v.ratings[S.rater][kk]||0; if(v.na[kk]) delete v.na[kk]; v.ratings[S.rater][kk]=(cur===val?0:val); S.lastTap=(cur===val?null:'rate:'+kk+':'+val); render(); }
-  else if(act==='rate-ov'){ v=lastVisit(S.draft); if(!v||hasCrit(v,'A')||hasCrit(v,'B')) return; var ov=+el.dataset.val, co=v.overall||0; v.overall=(co===ov?0:ov); S.lastTap=(co===ov?null:'rate-ov:ov:'+ov); render(); }
   else if(act==='rmmedia'){ var arrk=el.dataset.t==='v'?'videos':'photos'; S.draft[arrk]=(S.draft[arrk]||[]).filter(function(x){ return x!==el.dataset.id; }); render(); }
   else if(act==='lb-open'){ var p=selected(); if(p) openLB(mediaOf(p),+el.dataset.i); }
   else if(act==='lb-close') closeLB();

@@ -2,7 +2,7 @@
    Estrategia: la app SIEMPRE intenta traer la versión nueva de internet primero
    y solo usa la copia guardada si no hay conexión. Así nunca queda una versión vieja pegada.
    Los pedidos a la planilla (script.google.com) nunca se guardan en cache.            */
-var CACHE = 'restos-v10';
+var CACHE = 'restos-v11';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {

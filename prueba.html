@@ -251,7 +251,7 @@ select.chip.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www
 <div id="lb"></div>
 <div class="toast" id="toast"></div>
 <script>
-var BUILD = 12;
+var BUILD = 13;
 /* ---------- configuración por defecto ---------- */
 var DEFAULT_CRITERIA = [
   {key:'comida',    label:'Comida',    hint:'Calidad de los platos', emoji:'🍽️', weight:28},
@@ -327,6 +327,9 @@ var api = {
   uploadMedia:function(dataUrl){ return call('uploadMedia',{dataUrl:dataUrl}); },
   videoSession:function(mime,size){ return call('videoSession',{mime:mime,size:size,origin:location.origin}); },
   finishVideo:function(id){ return call('finishVideo',{id:id}); },
+  enrich:function(items){ return call('enrich',{items:items,cuisineKeys:CU().map(function(k){return k.key;})}); },
+  lookup:function(name){ return call('lookup',{name:name}); },
+  autoComplete:function(ids){ return call('autoComplete',{ids:ids,cuisineKeys:CU().map(function(k){return k.key;})}); },
   geocodeMissing:function(){ return call('geocodeMissing').then(function(d){ return JSON.stringify(d); }); },
   ping:function(){ return call('ping'); }
 };
@@ -337,7 +340,7 @@ function isIOS(){ var ua=(navigator.userAgent||''); return /iphone|ipad|ipod/i.t
 var S = {loading:true, error:false, places:[], settings:null, view:'list', tab:'probados', draft:null, selectedId:null,
   sort:'rank', query:'', fMeal:'', fZona:'', fCuisine:'', rater:'A', returnView:'list', confirmDel:false, saving:false,
   geocoded:false, justSaved:false, lastTap:null, bkInput:'', bkError:'', connecting:false, confirmDisc:false,
-  upload:null, importText:'', importing:false, lb:null};
+  upload:null, importText:'', importing:false, lb:null, lookup:null, auto:null};
 
 /* ---------- utilidades ---------- */
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
@@ -676,6 +679,32 @@ function initMap(){
 }
 
 /* ---------- ficha ---------- */
+function lookupBox(p){
+  var L=S.lookup&&S.lookup.id===p.id?S.lookup:null;
+  if(!L) return '<button class="maplink" style="border:none" data-act="lookup" data-id="'+p.id+'">'+ic('search')+'Buscar dirección</button>';
+  if(L.loading) return '<p class="hint" style="margin:10px 0 0">Buscando “'+esc(p.name)+'”…</p>';
+  if(!L.results.length) return '<p class="hint" style="margin:10px 0 0">No lo encontré. Cargá la dirección a mano en Editar.</p>';
+  return '<div class="card flat" style="margin:10px 0 0;padding:6px 12px"><div class="ctitle" style="margin:8px 0 2px">¿Es alguno de estos?</div>'+L.results.map(function(r,i){
+    return '<button class="trow" style="display:flex;width:100%;border:none;background:none;text-align:left;padding:10px 0;gap:10px;align-items:center;'+(i?'border-top:1px solid var(--line)':'')+'" data-act="lookup-pick" data-i="'+i+'"><span style="flex:1;min-width:0"><b>'+esc(r.address)+'</b><br><span class="chint">'+esc(r.zona||r.label||'')+'</span></span><span class="chev">'+ic('chev')+'</span></button>';
+  }).join('')+'<button class="btn soft sm" style="margin:6px 0 10px" data-act="lookup-none">Ninguno</button></div>';
+}
+function doLookup(id){
+  var p=S.places.filter(function(x){return x.id===id;})[0]; if(!p) return;
+  S.lookup={id:id,loading:true,results:[]}; render();
+  api.lookup(p.name).then(function(r){ if(S.lookup&&S.lookup.id===id){ S.lookup={id:id,loading:false,results:r||[]}; render(); } })
+    .catch(function(){ S.lookup=null; render(); toast('No se pudo buscar'); });
+}
+function pickLookup(i){
+  var L=S.lookup; if(!L) return; var r=L.results[i]; var p=S.places.filter(function(x){return x.id===L.id;})[0]; if(!r||!p) return;
+  var d=normPlace(JSON.parse(JSON.stringify(p)));
+  d.address=r.address; d.lat=r.lat; d.lng=r.lng; if(!d.zona&&r.zona) d.zona=r.zona;
+  if(!d.cuisine&&r.cuisine&&CU().some(function(k){return k.key===r.cuisine;})) d.cuisine=r.cuisine;
+  delete d.autofilled; S.lookup=null;
+  var lv=lastVisit(d); d.ratings=lv?lv.ratings:{A:{},B:{}}; d.na=lv?lv.na:{};
+  api.savePlace(JSON.stringify(d)).then(function(saved){ var sp; try{ sp=normPlace(JSON.parse(saved)); }catch(e){ sp=d; }
+    for(var k=0;k<S.places.length;k++){ if(S.places[k].id===sp.id){ S.places[k]=sp; break; } } render(); toast('✓ Dirección guardada'); })
+    .catch(function(){ toast('No se pudo guardar'); });
+}
 function carousel(items){
   if(!items.length) return '';
   var slides=items.map(function(m,i){
@@ -695,6 +724,8 @@ function detailBody(){
   if(!pend) tags+=(p.meals||[]).map(function(m){var x=MEALS.filter(function(z){return z.key===m;})[0]; return x?'<span class="tag" style="background:var(--field);color:var(--sub)">'+x.emoji+' '+x.label+'</span>':'';}).join('');
   if(pend) tags='<span class="tag" style="background:var(--butter);color:var(--butter-t)">🔖 Pendiente</span>'+tags;
   var mapl=(p.address||p.zona)?'<a class="maplink" href="'+mapsUrl(p)+'" target="_blank" rel="noopener">'+ic('pin')+'Abrir en Maps</a>':'';
+  if(p.address&&p.autofilled) mapl+='<p class="hint" style="margin:8px 0 0">📍 '+esc(p.address)+' · completada automáticamente. Si no es la sucursal, corregila en Editar.</p>';
+  if(!p.address) mapl+=lookupBox(p);
   var head = carousel(mediaOf(p))+'<div class="dhead"><h1 class="dname">'+esc(p.name)+'</h1><div class="dtags">'+tags+'</div>'+mapl+'</div>';
   var acts = S.confirmDel ? '<div class="btns" style="margin-top:6px"><button class="btn gh" data-act="del-no">Cancelar</button><button class="btn danger" data-act="del-yes">Sí, borrar</button></div>'
     : '<div class="btns" style="margin-top:6px"><button class="btn soft" data-act="del-ask">Borrar</button><button class="btn gh" data-act="edit" data-id="'+p.id+'">Editar</button></div>';
@@ -796,6 +827,24 @@ function topBody(){
 }
 
 /* ---------- ajustes ---------- */
+function autoCard(){
+  var miss=S.places.filter(function(p){ return !p.address; }), A=S.auto;
+  var body = A ? '<p class="hint">Buscando… '+A.done+' de '+A.total+' ('+A.filled+' encontrados)</p><div class="prog"><i style="width:'+Math.round(A.done/Math.max(1,A.total)*100)+'%"></i></div>'
+    : (miss.length ? '<p class="hint">'+miss.length+' '+(miss.length===1?'lugar no tiene':'lugares no tienen')+' dirección. Los busco por nombre y completo dirección, barrio y, si se puede, el tipo. Elijo la sucursal más conocida; revisen los que queden marcados.</p><button class="btn soft" data-act="auto-run">'+ic('search')+'Completar '+miss.length+' '+(miss.length===1?'lugar':'lugares')+'</button>'
+      : '<p class="hint">Todos sus lugares tienen dirección. 🎉</p>');
+  return '<div class="card"><div class="ctitle">Completar datos</div>'+body+'</div>';
+}
+function runAuto(){
+  if(S.auto) return;
+  var ids=S.places.filter(function(p){ return !p.address; }).map(function(p){ return p.id; }); if(!ids.length) return;
+  var batches=[]; for(var i=0;i<ids.length;i+=10) batches.push(ids.slice(i,i+10));
+  S.auto={done:0,total:ids.length,filled:0}; render();
+  (function next(k){
+    if(k>=batches.length){ var f=S.auto.filled, t=S.auto.total; S.auto=null; api.getState().then(function(raw){ applyState(raw); render(); toast(f+' de '+t+' encontrados'); }).catch(function(){ render(); }); return; }
+    api.autoComplete(batches[k]).then(function(d){ S.auto.done+=batches[k].length; S.auto.filled+=(d&&d.filled)||0; render(); next(k+1); })
+      .catch(function(){ S.auto=null; render(); toast('Se cortó la búsqueda. Probá de nuevo.'); });
+  })(0);
+}
 function settingsBody(){
   var cr=CR(), total=0; cr.forEach(function(c){total+=(c.weight||0);}); if(!total) total=1;
   var rows=cr.map(function(c,i){
@@ -809,6 +858,7 @@ function settingsBody(){
   }).join('');
   return '<div class="card"><div class="ctitle">Ustedes</div><div class="btns"><input class="inp" data-field="raterA" value="'+esc(S.settings.raterA)+'"><input class="inp" data-field="raterB" value="'+esc(S.settings.raterB)+'"></div></div>'+
     '<div class="card"><div class="ctitle">Importar</div><p class="hint">Peguen una lista de lugares (uno por línea) y se cargan de una. Las ⭐ se toman como nota general.</p><button class="btn soft" data-act="go-import">'+ic('up')+'Importar lista</button></div>'+
+    autoCard()+
     '<div class="card"><div class="ctitle">Criterios</div><p class="hint">Peso de cada criterio (los % se recalculan solos) y qué significa 1 y 5 estrellas. Si en un lugar marcan N/A, ese peso se reparte entre el resto.</p><div class="crlist">'+rows+'</div><div class="btns" style="margin-top:10px"><button class="btn soft sm" data-act="add-crit">＋ Criterio</button><button class="btn soft sm" data-act="reset-crits">Restablecer</button></div></div>'+
     '<div class="card"><div class="ctitle">Tipos de comida</div><div class="klist">'+krows+'</div><div class="btns" style="margin-top:10px"><button class="btn soft sm" data-act="add-kind">＋ Tipo</button><button class="btn soft sm" data-act="reset-kinds">Restablecer</button></div></div>'+
     '<div class="card"><div class="ctitle">App y conexión</div><p class="hint">Mandale este link a quien quieras sumar: al abrirlo queda conectado a esta planilla y puede editar.</p>'+
@@ -860,7 +910,32 @@ function importToPlace(m,i){
   p.ratings={A:{},B:{}}; p.na={};
   return p;
 }
+function isEnrichText(t){ var ls=String(t||'').split(/\r?\n/).filter(function(l){return l.trim();}); if(!ls.length) return false; var n=ls.filter(function(l){ return /\t|\s\|\s?|\s?\|\s/.test(l); }).length; return n>=Math.max(1,ls.length*0.6); }
+function cuisineKeyFrom(txt){ var t=normTxt(txt); if(!t) return ''; var k=CU().filter(function(c){ return normTxt(c.key)===t||normTxt(c.label)===t; })[0]; return k?k.key:''; }
+function parseEnrich(text){
+  var have={}; S.places.forEach(function(p){ have[normTxt(p.name)]=p; });
+  var items=[], matched=0, newAddr=0, newKind=0, unknown=[];
+  String(text||'').split(/\r?\n/).forEach(function(line){
+    if(!line.trim()) return;
+    var parts=line.split(/\t|\|/).map(function(x){ return x.trim(); });
+    var name=parts[0], address=parts[1]||'', cuisine=cuisineKeyFrom(parts[2]||'');
+    if(!name||(!address&&!cuisine)) return;
+    var p=have[normTxt(name)];
+    if(!p){ unknown.push(name); return; }
+    matched++; if(address&&!p.address) newAddr++; if(cuisine&&!p.cuisine) newKind++;
+    items.push({name:name,address:address,cuisine:cuisine});
+  });
+  return {items:items, matched:matched, newAddr:newAddr, newKind:newKind, unknown:unknown};
+}
 function importBody(){
+  if(isEnrichText(S.importText)){
+    var e=parseEnrich(S.importText);
+    return '<div class="card"><p class="hint">Detecté una lista para <b>completar datos</b> (nombre | dirección | tipo). Solo se llenan los campos vacíos: no se pisa nada que ya hayan cargado. El barrio y el mapa se completan solos a partir de la dirección.</p>'+
+      '<textarea class="inp" data-field="importText" rows="6">'+esc(S.importText)+'</textarea>'+
+      '<div class="pills" style="margin-top:12px"><span class="pill" style="background:var(--sky);color:var(--sky-t)">📍 '+e.newAddr+' direcciones nuevas</span><span class="pill" style="background:var(--lav);color:var(--lav-t)">🍽️ '+e.newKind+' tipos nuevos</span>'+(e.unknown.length?'<span class="pill" style="background:var(--field);color:var(--sub)">'+e.unknown.length+' no están en la app</span>':'')+'</div>'+
+      (e.unknown.length?'<p class="hint" style="margin-top:10px">No los encontré entre sus lugares: '+e.unknown.slice(0,12).map(esc).join(', ')+(e.unknown.length>12?'…':'')+'.</p>':'')+'</div>'+
+      '<div class="savebar"><button class="btn gh" data-act="back">Cancelar</button><button class="btn" data-act="do-import"'+((e.newAddr+e.newKind)&&!S.importing?'':' disabled')+'>'+(S.importing?'Completando… '+(S.importing.pct||0)+'%':'Completar '+e.matched+' lugares')+'</button></div>';
+  }
   var r=parseImport(S.importText), vis=r.items.filter(function(m){ return m.stars; }).length, pen=r.items.length-vis;
   var prev = r.items.length ? '<div class="imprev">'+r.items.map(function(m){
       var k=null; CU().forEach(function(x){ if(x.key===m.cuisine) k=x; });
@@ -872,7 +947,19 @@ function importBody(){
     '<textarea class="inp" data-field="importText" rows="8" placeholder="Cantina Pierino ⭐⭐⭐⭐&#10;Oli Café&#10;Bestia (San Isidro)">'+esc(S.importText)+'</textarea>'+sum+sk+prev+'</div>'+
     '<div class="savebar"><button class="btn gh" data-act="back">Cancelar</button><button class="btn" data-act="do-import"'+(r.items.length&&!S.importing?'':' disabled')+'>'+(S.importing?'Importando…':'Importar '+(r.items.length||''))+'</button></div>';
 }
+function doEnrich(){
+  var e=parseEnrich(S.importText); if(!e.items.length||S.importing) return;
+  var batches=[], upd=0; for(var i=0;i<e.items.length;i+=30) batches.push(e.items.slice(i,i+30));
+  S.importing={pct:0}; render();
+  (function next(k){
+    if(k>=batches.length){ S.importing=false; S.importText=''; S.view='list';
+      api.getState().then(function(raw){ applyState(raw); render(); toast(upd+' lugares completados'); }).catch(function(){ render(); }); return; }
+    api.enrich(batches[k]).then(function(d){ upd+=(d&&d.updated)||0; S.importing={pct:Math.round((k+1)/batches.length*100)}; render(); next(k+1); })
+      .catch(function(){ S.importing=false; render(); toast('Se cortó ('+upd+' completados). Probá de nuevo: no duplica.'); });
+  })(0);
+}
 function doImport(){
+  if(isEnrichText(S.importText)) return doEnrich();
   var r=parseImport(S.importText); if(!r.items.length||S.importing) return;
   S.importing=true; render();
   var places=r.items.map(importToPlace), batches=[];
@@ -972,7 +1059,7 @@ function markVisited(id){
   d.status='visitado'; if(!d.visits.length) d.visits.push(newVisit());
   S.draft=d; S.rater='A'; S.view='edit'; window.scrollTo(0,0); render();
 }
-function openDetail(id){ if(MAIN_VIEWS[S.view]) S.returnView=S.view; S.selectedId=id; S.confirmDel=false; S.view='detail'; window.scrollTo(0,0); render(); }
+function openDetail(id){ S.lookup=null; if(MAIN_VIEWS[S.view]) S.returnView=S.view; S.selectedId=id; S.confirmDel=false; S.view='detail'; window.scrollTo(0,0); render(); }
 function goBack(){
   S.confirmDisc=false; S.confirmDel=false;
   if(S.view==='edit' && existing(S.draft&&S.draft.id)){ S.view='detail'; }
@@ -1036,6 +1123,10 @@ document.addEventListener('click', function(e){
   else if(act==='reset-kinds'){ S.settings.cuisines=cloneArr(DEFAULT_CUISINES); persistSettings(); render(); }
   else if(act==='go-import'){ S.view='import'; window.scrollTo(0,0); render(); }
   else if(act==='do-import') doImport();
+  else if(act==='lookup') doLookup(el.dataset.id);
+  else if(act==='lookup-pick') pickLookup(+el.dataset.i);
+  else if(act==='lookup-none'){ S.lookup=null; render(); }
+  else if(act==='auto-run') runAuto();
   else if(act==='clear-filters'){ S.query=''; S.fMeal=''; S.fZona=''; S.fCuisine=''; render(); }
   else if(act==='clear-zone'){ S.fZona=''; render(); }
   else if(act==='see-pend-zone'){ S.view='list'; S.tab='pendientes'; S.fMeal=''; render(); }
@@ -1067,7 +1158,7 @@ function onField(el){
   else if(f==='bk'){ S.bkInput=el.value; S.bkError=''; }
   else if(f==='importText'){ S.importText=el.value; clearTimeout(onField._t); onField._t=setTimeout(function(){ var ta=document.querySelector('[data-field="importText"]'); var pos=ta?ta.selectionStart:0; render(); var t2=document.querySelector('[data-field="importText"]'); if(t2){ t2.focus(); try{ t2.setSelectionRange(pos,pos); }catch(e){} } },350); }
   else if(f==='vdate'){ var lv=lastVisit(S.draft); if(lv) lv.date=el.value; }
-  else if(S.draft){ S.draft[f]=el.value; if(f==='address'||f==='zona'){ S.draft.lat=null; S.draft.lng=null; } if(f==='name'){ var b=document.querySelector('[data-act="save"]'); if(b) b.disabled=!el.value.trim()||!!S.upload; } }
+  else if(S.draft){ S.draft[f]=el.value; if(f==='address'||f==='zona'){ S.draft.lat=null; S.draft.lng=null; delete S.draft.autofilled; } if(f==='name'){ var b=document.querySelector('[data-act="save"]'); if(b) b.disabled=!el.value.trim()||!!S.upload; } }
 }
 document.addEventListener('input', function(e){ var el=e.target.closest('[data-field]'); if(!el || el.tagName==='SELECT') return; onField(el); });
 document.addEventListener('change', function(e){
